@@ -12,6 +12,7 @@ struct SetupView: View {
             VStack(spacing: 16) {
                 statusCard
                 certificateCard
+                mcpCard
                 HStack(alignment: .top, spacing: 16) {
                     simulatorCard
                     deviceCard
@@ -24,6 +25,38 @@ struct SetupView: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .navigationTitle("Setup")
         .onAppear { model.refreshSetupState() }
+    }
+
+    // MARK: MCP
+
+    private var mcpCard: some View {
+        let url = "http://127.0.0.1:\(MCPServer.port)/mcp"
+        let cmd = "claude mcp add --transport http proxima \(url)"
+        let json = "{\n  \"mcpServers\": {\n    \"proxima\": { \"type\": \"http\", \"url\": \"\(url)\" }\n  }\n}"
+        return Card(title: "Connect an AI agent (MCP)", icon: "sparkles") {
+            Text("Proxima runs an MCP server while the app is open, so Claude Code or any MCP client can read traffic, add Map Local / delay rules and manage domains. Local only (127.0.0.1): works with Claude Code and Claude Desktop, but not claude.ai web connectors, which connect from Anthropic's servers.")
+                .font(.callout).foregroundStyle(.secondary)
+            mcpRow("Endpoint", url)
+            mcpRow("Claude Code", cmd)
+            DisclosureGroup("Other clients (JSON config)") {
+                mcpRow("mcp.json", json)
+            }
+            .font(.callout)
+        }
+    }
+
+    private func mcpRow(_ label: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            HStack(alignment: .top) {
+                Text(text).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button { model.copyToPasteboard(text) } label: { Image(systemName: "doc.on.doc") }
+                    .buttonStyle(.borderless).help("Copy")
+            }
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
+        }
     }
 
     // MARK: Status
