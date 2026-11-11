@@ -3,6 +3,10 @@
 A native macOS HTTP(S) debugging proxy in the spirit of Proxyman — built for testing apps on iOS simulators,
 physical devices and the Mac itself. Swift, SwiftUI, SwiftNIO.
 
+![Proxima in 48 seconds](docs/media/proxima-promo.gif)
+
+▶︎ **[Watch with sound](docs/media/proxima-promo.mp4)** (48 s, voice-over and music). Free, native and local: it only touches the apps, sites and domains you choose.
+
 ## Features
 
 - **Map Local** — answer matching requests from inline JSON (with colour, validation and *Format JSON*) or a local file.
@@ -10,6 +14,9 @@ physical devices and the Mac itself. Swift, SwiftUI, SwiftNIO.
 - **Clean traffic view** — grouped by app, simulator/device and domain; filter by type (API, HTML, JS, CSS, Images…); start time and duration per request.
 - **Proxied Domains** — only domains you pick are decrypted and recorded; everything else is tunnelled untouched.
 - **Discovered** — see every other domain going through the proxy and add it with one click.
+- **WebSockets** — every message, sent and received, with payload view (text, binary, ping/pong, close).
+- **Foldable JSON** — collapse any object or array in the Pretty view.
+- **Keyboard shortcuts** for everything (⌘/ shows the full list).
 - **Menu bar item** with launch at login.
 - **Insights** — local usage stats ("how many times Proxima helped") and tips written on-device by Apple Intelligence.
 - **MCP server** (`http://127.0.0.1:8898/mcp`) so AI assistants can read traffic and manage rules.
@@ -52,4 +59,10 @@ Everything stays on your Mac in `~/Library/Application Support/Proxima/` (rules,
 
 ## Limitations
 
-HTTP/1.1 only · WebSockets are not proxied · only the first matching delay rule applies.
+HTTP/1.1 only · Map Local and delay don't apply to WebSockets (compression is turned off so frames stay readable) · only the first matching delay rule applies.
+
+## Promo video
+
+The motion at the top is generated from code: `bash scripts/promo/build.sh` (needs ffmpeg, Node 20+, Google Chrome and
+the macOS `say` voice "Daniel"). Edit the script lines in `scripts/promo/make_audio.py` and the scenes in
+`scripts/promo/promo.html` (open it with `?preview` to watch it live in a browser).

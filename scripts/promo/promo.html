@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Proxima promo</title>
+<style>
+:root {
+  --bg: #04060c; --panel: #0b1020; --line: #1b2540; --ink: #e6edf7; --dim: #7c8aa5;
+  --cyan: #22d3ee; --violet: #8b5cf6; --green: #34d399; --pink: #f472b6; --amber: #fbbf24; --red: #fb7185;
+  --mono: "SF Mono", ui-monospace, Menlo, monospace;
+  --sans: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1280px; height: 720px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--sans); }
+#stage { position: relative; width: 1280px; height: 720px; overflow: hidden;
+  background: radial-gradient(900px 500px at 50% 38%, #101a3a 0%, #070b18 55%, var(--bg) 100%); }
+
+/* ---- backdrop ---- */
+.grid { position: absolute; left: -80px; right: -80px; bottom: -40px; height: 360px; opacity: .8;
+  background-image: linear-gradient(rgba(34,211,238,.22) 1px, transparent 1px), linear-gradient(90deg, rgba(139,92,246,.22) 1px, transparent 1px);
+  background-size: 80px 40px; transform: perspective(520px) rotateX(62deg); transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(transparent, #000 85%); animation: drift 1.0714s linear infinite; }
+@keyframes drift { to { background-position: 0 40px, 0 0; } }
+.scan { position: absolute; inset: 0; pointer-events: none; opacity: .3;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px); }
+.vig { position: absolute; inset: 0; box-shadow: inset 0 0 140px 0 rgba(0,0,0,.75); pointer-events: none; }
+.hud { position: absolute; font: 600 11px var(--mono); letter-spacing: .18em; color: var(--dim); text-transform: uppercase; }
+.hud.tl { left: 28px; top: 22px; } .hud.tr { right: 28px; top: 22px; color: var(--green); }
+.hud b { color: var(--cyan); font-weight: 600; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 7px;
+  box-shadow: 0 0 10px var(--green); animation: blink 1.0714s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+#bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: linear-gradient(90deg, var(--violet), var(--cyan)); box-shadow: 0 0 12px var(--cyan);
+  animation: bar var(--total) linear both; }
+@keyframes bar { to { width: 100%; } }
+
+/* ---- scenes & primitives ---- */
+.scene { position: absolute; inset: 0; opacity: 0; animation: scene var(--d) linear var(--s) both; }
+@keyframes scene { 0% { opacity: 0; transform: scale(1.05); filter: blur(8px); } 5% { opacity: 1; transform: none; filter: none; }
+  95% { opacity: 1; transform: none; filter: none; } 100% { opacity: 0; transform: scale(.97); filter: blur(6px); } }
+.scene.last { animation-name: sceneLast; }
+@keyframes sceneLast { 0% { opacity: 0; transform: scale(1.05); } 5%, 100% { opacity: 1; transform: none; } }
+.a { animation-duration: .5s; animation-fill-mode: both; animation-delay: calc(var(--s) + var(--t, 0s)); animation-timing-function: cubic-bezier(.2,.9,.2,1); }
+.up { animation-name: up; }       @keyframes up { from { opacity: 0; transform: translateY(26px); } }
+.left { animation-name: left; }   @keyframes left { from { opacity: 0; transform: translateX(-40px); } }
+.right { animation-name: right; } @keyframes right { from { opacity: 0; transform: translateX(40px); } }
+.pop { animation-name: pop; }     @keyframes pop { 0% { opacity: 0; transform: scale(.6); } 70% { transform: scale(1.08); } }
+.fade { animation-name: fade; }   @keyframes fade { from { opacity: 0; } }
+.type { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; width: 0;
+  animation: typing calc(var(--n) * .028s) steps(var(--n)) both; animation-delay: calc(var(--s) + var(--t, 0s)); }
+@keyframes typing { to { width: calc(var(--n) * 1ch); } }
+
+.kicker { font: 700 13px var(--mono); letter-spacing: .32em; color: var(--cyan); text-transform: uppercase; }
+h1 { font-size: 58px; font-weight: 800; letter-spacing: -.02em; line-height: 1.04; }
+h1 em { font-style: normal; background: linear-gradient(90deg, var(--cyan), var(--violet)); -webkit-background-clip: text; color: transparent; }
+.head { position: absolute; left: 72px; top: 70px; right: 72px; }
+.head h1 { margin-top: 12px; }
+.cap { position: absolute; left: 0; right: 0; bottom: 34px; text-align: center; font: 600 23px var(--sans); color: #cfe3ff;
+  text-shadow: 0 2px 14px #000, 0 0 2px #000; opacity: 0; animation: capA var(--d) linear var(--s) both; }
+.cap span { background: rgba(4,6,12,.72); padding: 7px 18px; border-radius: 10px; border: 1px solid rgba(34,211,238,.25); }
+@keyframes capA { 0% { opacity: 0; } 6%, 94% { opacity: 1; } 100% { opacity: 0; } }
+.panel { background: linear-gradient(180deg, rgba(17,24,48,.92), rgba(9,13,28,.92)); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(34,211,238,.06), 0 0 60px rgba(34,211,238,.07); }
+.mono { font-family: var(--mono); }
+.k { color: #7dd3fc; } .s { color: #86efac; } .n { color: #fbbf24; } .b { color: #f472b6; } .p { color: #64748b; }
+
+/* S0 boot */
+.term { position: absolute; left: 50%; top: 150px; width: 700px; margin-left: -350px; padding: 22px 26px; font: 500 20px/1.75 var(--mono); }
+.term .ok { color: var(--green); } .term .pr { color: var(--violet); }
+.termOut { animation: termOut .5s both; animation-delay: calc(var(--s) + 2.9s); }
+@keyframes termOut { to { opacity: 0; transform: translateY(-40px) scale(.94); filter: blur(6px); } }
+.logo { position: absolute; left: 0; right: 0; top: 200px; text-align: center; }
+.logo .mark { font: 900 132px var(--sans); letter-spacing: .06em; background: linear-gradient(90deg, #fff, var(--cyan) 45%, var(--violet));
+  -webkit-background-clip: text; color: transparent; filter: drop-shadow(0 0 38px rgba(34,211,238,.55)); }
+.glitch { animation-name: glitch; animation-duration: .7s; }
+@keyframes glitch { 0% { opacity: 0; transform: scale(1.5) skewX(-18deg); letter-spacing: .5em; filter: blur(14px); }
+  40% { opacity: 1; transform: scale(.98) skewX(6deg); filter: blur(0); } 55% { transform: translateX(-9px) skewX(-4deg); } 70% { transform: translateX(6px); } 100% { transform: none; } }
+.logo .tag { margin-top: 6px; font: 600 25px var(--sans); color: #b9c8e6; letter-spacing: .01em; }
+.orb { width: 96px; height: 96px; margin: 0 auto 4px; border-radius: 50%; border: 2px solid var(--cyan); position: relative;
+  box-shadow: 0 0 40px rgba(34,211,238,.6), inset 0 0 30px rgba(139,92,246,.6); }
+.orb::before, .orb::after { content: ""; position: absolute; inset: 14px; border-radius: 50%; border: 2px solid var(--violet); border-left-color: transparent; border-right-color: transparent; animation: spin 2.1428s linear infinite; }
+.orb::after { inset: 32px; border-color: #fff; border-top-color: transparent; border-bottom-color: transparent; animation-direction: reverse; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* S1 scope */
+.pills { position: absolute; left: 72px; right: 72px; top: 268px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.pill { position: relative; padding: 16px 18px; border-radius: 14px; border: 1px solid var(--line); background: rgba(13,19,38,.85); font: 600 18.5px var(--mono); color: #c7d2e8; }
+.pill small { display: block; margin-top: 6px; font: 600 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.pill.off { animation: off .6s both; animation-delay: calc(var(--s) + 3.4s); }
+@keyframes off { to { opacity: .42; filter: saturate(.3); } }
+.pill.on { animation: on .5s both; animation-delay: calc(var(--s) + var(--t)); }
+@keyframes on { 0% { transform: scale(1); } 50% { transform: scale(1.09); } 100% { transform: scale(1.03); border-color: var(--cyan); color: #fff; background: rgba(34,211,238,.13); box-shadow: 0 0 34px rgba(34,211,238,.45); } }
+.pill.on small { animation: onS .3s both; animation-delay: calc(var(--s) + var(--t)); } @keyframes onS { to { color: var(--cyan); } }
+.pill.on small i, .pill.off small i { font-style: normal; }
+
+/* S2 traffic */
+.win { position: absolute; left: 72px; right: 72px; top: 200px; height: 420px; overflow: hidden; display: grid; grid-template-columns: 250px 1fr; }
+.side { border-right: 1px solid var(--line); padding: 18px 14px; font-size: 16px; }
+.side h4 { font: 700 10.5px var(--mono); letter-spacing: .16em; color: var(--dim); text-transform: uppercase; margin: 14px 8px 6px; }
+.side div { display: flex; justify-content: space-between; padding: 8px 10px; border-radius: 8px; font-weight: 600; }
+.side div.sel { background: rgba(34,211,238,.16); color: #fff; box-shadow: inset 0 0 0 1px rgba(34,211,238,.4); }
+.side span { color: var(--dim); font: 600 12px var(--mono); }
+.main { padding: 16px 20px; }
+.chips { display: flex; gap: 8px; margin-bottom: 12px; }
+.chip { padding: 6px 14px; border-radius: 99px; border: 1px solid var(--line); font: 700 14px var(--mono); color: var(--dim); }
+.chip.on { background: var(--cyan); color: #04121a; border-color: var(--cyan); box-shadow: 0 0 18px rgba(34,211,238,.5); }
+.row { display: grid; grid-template-columns: 66px 56px 1fr 112px 76px; gap: 10px; align-items: center; padding: 9px 8px; border-bottom: 1px solid rgba(27,37,64,.7); font: 500 16px var(--mono); }
+.row .m { font-weight: 800; } .GET { color: var(--green); } .POST { color: var(--amber); } .WS { color: var(--pink); } .PUT { color: var(--violet); }
+.st { padding: 2px 7px; border-radius: 6px; font-weight: 700; font-size: 12.5px; text-align: center; background: rgba(52,211,153,.15); color: var(--green); }
+.st.e { background: rgba(251,113,133,.16); color: var(--red); } .st.w { background: rgba(244,114,182,.16); color: var(--pink); }
+.row .u { color: #dbe6fb; overflow: hidden; white-space: nowrap; } .row .u i { color: var(--dim); font-style: normal; }
+.row .tm { color: var(--dim); font-size: 13.5px; } .row .du { text-align: right; color: #9fb3d9; font-size: 13.5px; }
+
+/* S3 map local */
+.duo { position: absolute; left: 72px; right: 72px; top: 258px; display: grid; grid-template-columns: 1fr 110px 1fr; align-items: center; }
+.code { padding: 22px 26px; font: 500 23px/1.6 var(--mono); }
+.code h5 { font: 700 11px var(--mono); letter-spacing: .2em; color: var(--dim); text-transform: uppercase; margin-bottom: 10px; display: flex; justify-content: space-between; }
+.code.hot { border-color: rgba(34,211,238,.6); box-shadow: 0 0 60px rgba(34,211,238,.28), 0 30px 80px rgba(0,0,0,.6); }
+.arrow { text-align: center; font: 800 46px var(--sans); color: var(--cyan); text-shadow: 0 0 24px var(--cyan); }
+.badge { display: inline-block; padding: 3px 10px; border-radius: 7px; font: 800 11px var(--mono); letter-spacing: .1em; background: rgba(52,211,153,.18); color: var(--green); }
+.dimmed { animation: dimmed .5s both; animation-delay: calc(var(--s) + 2.2s); } @keyframes dimmed { to { opacity: .38; } }
+
+/* S4 delay */
+.lanes { position: absolute; left: 72px; right: 72px; top: 262px; display: grid; gap: 18px; }
+.lane { padding: 16px 22px; display: grid; grid-template-columns: 330px 1fr 150px; gap: 20px; align-items: center; font: 600 19px var(--mono); }
+.track { height: 12px; border-radius: 99px; background: #111a33; overflow: hidden; }
+.fill { height: 100%; width: 0; border-radius: 99px; animation: fill var(--len) linear both; animation-delay: calc(var(--s) + .6s); }
+@keyframes fill { to { width: 100%; } }
+.lane .tagr { text-align: right; font-size: 16px; font-weight: 800; }
+.presets { position: absolute; left: 72px; top: 548px; display: flex; gap: 10px; }
+
+/* S5 ws + fold + keys */
+.trio { position: absolute; left: 72px; right: 72px; top: 240px; display: grid; grid-template-columns: 1.15fr 1fr .8fr; gap: 18px; height: 330px; }
+.trio .panel { padding: 16px 18px; overflow: hidden; }
+.trio h5 { font: 700 11px var(--mono); letter-spacing: .2em; color: var(--dim); text-transform: uppercase; margin-bottom: 10px; }
+.msg { display: flex; gap: 10px; align-items: center; padding: 7px 10px; margin-bottom: 7px; border-radius: 9px; font: 500 15px var(--mono); background: rgba(34,211,238,.08); white-space: nowrap; overflow: hidden; }
+.msg.out { background: rgba(139,92,246,.13); } .msg b { color: var(--cyan); } .msg.out b { color: var(--violet); } .msg i { font-style: normal; color: var(--dim); font-size: 11.5px; }
+.json { font: 500 17px/1.62 var(--mono); }
+.foldable { overflow: hidden; max-height: 124px; animation: fold .45s both; animation-delay: calc(var(--s) + 3.1s); }
+@keyframes fold { to { max-height: 0; } }
+.folded { opacity: 0; animation: fadeIn .3s both; animation-delay: calc(var(--s) + 3.3s); color: var(--dim); } @keyframes fadeIn { to { opacity: 1; } }
+.chev { display: inline-block; color: var(--cyan); animation: chev .45s both; animation-delay: calc(var(--s) + 3.1s); } @keyframes chev { from { transform: rotate(90deg); } to { transform: rotate(0); } }
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.key { padding: 12px 0; text-align: center; border-radius: 11px; border: 1px solid #2a3760; background: linear-gradient(180deg, #18223f, #0d142a); font: 700 19px var(--sans); box-shadow: 0 4px 0 #070b18, 0 0 18px rgba(139,92,246,.18); }
+.key small { display: block; font: 600 10px var(--mono); letter-spacing: .1em; color: var(--dim); margin-top: 3px; text-transform: uppercase; }
+
+/* S6 discovered */
+.disc { position: absolute; left: 190px; right: 190px; top: 252px; padding: 10px 22px; }
+.drow { display: grid; grid-template-columns: 1fr 110px 160px; align-items: center; padding: 13px 4px; border-bottom: 1px solid rgba(27,37,64,.8); font: 600 20px var(--mono); }
+.drow:last-child { border: 0; } .drow span { color: var(--dim); font-size: 14px; }
+.btn { justify-self: end; min-width: 140px; text-align: center; padding: 7px 14px; border-radius: 9px; border: 1px solid #2a3760; font: 800 13px var(--mono); color: #c7d2e8; }
+.drow.hit { animation: hit .5s both; animation-delay: calc(var(--s) + 2.0s); } @keyframes hit { to { color: #fff; text-shadow: 0 0 18px rgba(34,211,238,.7); } }
+.drow.hit .btn { animation: btn .4s both; animation-delay: calc(var(--s) + 2.0s); }
+@keyframes btn { 40% { transform: scale(.9); } 100% { background: var(--cyan); color: #04121a; border-color: var(--cyan); box-shadow: 0 0 26px rgba(34,211,238,.7); } }
+.swap { position: relative; } .swap u { text-decoration: none; position: absolute; left: 0; right: 0; top: 7px; text-align: center; opacity: 0; animation: fadeIn .2s both; animation-delay: calc(var(--s) + 2.15s); color: #04121a; }
+.swap s { text-decoration: none; animation: fadeOut .15s both; animation-delay: calc(var(--s) + 2.1s); } @keyframes fadeOut { to { opacity: 0; } }
+.cursor { position: absolute; right: 214px; top: 548px; width: 0; height: 0; border-left: 15px solid #fff; border-bottom: 15px solid transparent; filter: drop-shadow(0 2px 6px #000);
+  animation: cursor 1s cubic-bezier(.3,.8,.2,1) both; animation-delay: calc(var(--s) + 1.0s); }
+@keyframes cursor { from { opacity: 0; transform: translate(160px, 120px); } 20% { opacity: 1; } to { opacity: 1; transform: translate(0, -136px); } }
+
+/* S7 mcp */
+.term2 { position: absolute; left: 110px; right: 110px; top: 250px; padding: 26px 30px; font: 500 21px/1.9 var(--mono); }
+.term2 .ai { color: var(--violet); } .term2 .ok { color: var(--green); } .term2 .q { color: #fff; }
+
+/* S8 finale */
+.zeros { position: absolute; left: 72px; right: 72px; top: 96px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.zero { padding: 20px 0 18px; text-align: center; }
+.zero b { display: block; font: 900 52px var(--sans); color: var(--cyan); text-shadow: 0 0 28px rgba(34,211,238,.6); }
+.zero span { font: 700 13px var(--mono); letter-spacing: .2em; color: #b9c8e6; text-transform: uppercase; }
+.fin { position: absolute; left: 0; right: 0; top: 300px; text-align: center; }
+.fin .mark { font: 900 118px var(--sans); letter-spacing: .06em; background: linear-gradient(90deg, #fff, var(--cyan) 45%, var(--violet)); -webkit-background-clip: text; color: transparent; filter: drop-shadow(0 0 44px rgba(34,211,238,.6)); }
+.fin .tag { font: 700 30px var(--sans); color: #e6edf7; margin-top: 2px; }
+.fin .meta { margin-top: 20px; font: 600 13px var(--mono); letter-spacing: .24em; color: var(--dim); text-transform: uppercase; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="grid"></div>
+
+  <!-- S0 boot -->
+  <section class="scene">
+    <div class="term panel termOut">
+      <div><span class="pr">root@mac</span> <span class="p">~ %</span> <span class="type" style="--n:21;--t:.25s">sudo proxima --start</span></div>
+      <div class="a fade" style="--t:1.05s"><span class="ok">[ ok ]</span> root access granted</div>
+      <div class="a fade" style="--t:1.45s"><span class="ok">[ ok ]</span> root certificate trusted</div>
+      <div class="a fade" style="--t:1.85s"><span class="ok">[ ok ]</span> listening on <span class="n">:8899</span></div>
+    </div>
+    <div class="logo">
+      <div class="orb a pop" style="--t:3.2s"></div>
+      <div class="mark a glitch" style="--t:3.25s">PROXIMA</div>
+      <div class="tag a up" style="--t:4.3s">The native macOS proxy for developers who want to see everything</div>
+    </div>
+    <div class="cap"><span>Root access granted. This is Proxima.</span></div>
+  </section>
+
+  <!-- S1 scope -->
+  <section class="scene">
+    <div class="head"><div class="kicker a left">// scoped by design</div><h1 class="a up" style="--t:.15s">It doesn't hijack <em>your whole internet.</em></h1></div>
+    <div class="pills">
+      <div class="pill off a up" style="--t:.5s">youtube.com<small>tunnel · untouched</small></div>
+      <div class="pill on a up" style="--t:2.4s; animation-name: up, on; animation-delay: calc(var(--s) + .55s), calc(var(--s) + 2.4s)">api.myapp.com<small>◉ inspect</small></div>
+      <div class="pill off a up" style="--t:.6s">slack.com<small>tunnel · untouched</small></div>
+      <div class="pill off a up" style="--t:.65s">*.icloud.com<small>tunnel · untouched</small></div>
+      <div class="pill off a up" style="--t:.7s">github.com<small>tunnel · untouched</small></div>
+      <div class="pill off a up" style="--t:.75s">spotify.com<small>tunnel · untouched</small></div>
+      <div class="pill on a up" style="--t:2.75s; animation-name: up, on; animation-delay: calc(var(--s) + .8s), calc(var(--s) + 2.75s)">*.staging.myapp.dev<small>◉ inspect</small></div>
+      <div class="pill off a up" style="--t:.85s">netflix.com<small>tunnel · untouched</small></div>
+      <div class="pill off a up" style="--t:.9s">bank.com<small>tunnel · untouched</small></div>
+      <div class="pill off a up" style="--t:.95s">mail.google.com<small>tunnel · untouched</small></div>
+      <div class="pill off a up" style="--t:1s">figma.com<small>tunnel · untouched</small></div>
+      <div class="pill on a up" style="--t:3.1s; animation-name: up, on; animation-delay: calc(var(--s) + 1.05s), calc(var(--s) + 3.1s)">Rosie.app · Simulator<small>◉ inspect</small></div>
+    </div>
+    <div class="cap"><span>You choose the apps, sites and domains. Everything else passes through untouched.</span></div>
+  </section>
+
+  <!-- S2 traffic -->
+  <section class="scene">
+    <div class="head"><div class="kicker a left">// live traffic</div><h1 class="a up" style="--t:.15s">Every request. <em>Live.</em></h1></div>
+    <div class="win panel a up" style="--t:.3s">
+      <div class="side">
+        <h4>iPhone 17 Pro · Simulator</h4><div class="sel a left" style="--t:.9s">Rosie <span>48</span></div>
+        <h4>Device · 192.168.15.4</h4><div class="a left" style="--t:1.6s">Rosie <span>86</span></div><div class="a left" style="--t:1.75s">datatransport <span>2</span></div>
+        <h4>This Mac</h4><div class="a left" style="--t:2.3s">Safari <span>31</span></div><div class="a left" style="--t:2.45s">Zen <span>12</span></div>
+      </div>
+      <div class="main">
+        <div class="chips"><span class="chip on">All</span><span class="chip">API</span><span class="chip">WS</span><span class="chip">HTML</span><span class="chip">JS</span><span class="chip">CSS</span><span class="chip">Images</span></div>
+        <div class="row a right" style="--t:.7s"><span class="m GET">GET</span><span class="st">200</span><span class="u"><i>api.myapp.com</i>/v2/me</span><span class="tm">14:02:11.204</span><span class="du">84 ms</span></div>
+        <div class="row a right" style="--t:1.0s"><span class="m POST">POST</span><span class="st">201</span><span class="u"><i>api.myapp.com</i>/v2/sessions</span><span class="tm">14:02:11.391</span><span class="du">212 ms</span></div>
+        <div class="row a right" style="--t:1.3s"><span class="m WS">WS</span><span class="st w">101</span><span class="u"><i>chat.myapp.com</i>/socket.io</span><span class="tm">14:02:11.902</span><span class="du">live</span></div>
+        <div class="row a right" style="--t:1.6s"><span class="m GET">GET</span><span class="st">200</span><span class="u"><i>api.myapp.com</i>/v2/feed?page=1</span><span class="tm">14:02:12.118</span><span class="du">143 ms</span></div>
+        <div class="row a right" style="--t:1.9s"><span class="m PUT">PUT</span><span class="st e">500</span><span class="u"><i>api.myapp.com</i>/v2/profile</span><span class="tm">14:02:12.640</span><span class="du">1.2 s</span></div>
+        <div class="row a right" style="--t:2.2s"><span class="m GET">GET</span><span class="st">200</span><span class="u"><i>cdn.myapp.com</i>/img/hero@3x.png</span><span class="tm">14:02:12.811</span><span class="du">61 ms</span></div>
+        <div class="row a right" style="--t:2.5s"><span class="m POST">POST</span><span class="st">200</span><span class="u"><i>api.myapp.com</i>/v2/checkout</span><span class="tm">14:02:13.027</span><span class="du">398 ms</span></div>
+      </div>
+    </div>
+    <div class="cap"><span>Grouped by app, simulator and real device.</span></div>
+  </section>
+
+  <!-- S3 map local -->
+  <section class="scene">
+    <div class="head"><div class="kicker a left">// map local</div><h1 class="a up" style="--t:.15s">Rewrite <em>any response.</em></h1></div>
+    <div class="duo">
+      <div class="code panel a left dimmed" style="--t:.4s; animation-name: left, dimmed; animation-delay: calc(var(--s) + .4s), calc(var(--s) + 2.2s)"><h5><span>Server says</span><span>GET /v2/me</span></h5>
+        <div class="p">{</div><div>&nbsp;&nbsp;<span class="k">"plan"</span>: <span class="s">"free"</span>,</div><div>&nbsp;&nbsp;<span class="k">"credits"</span>: <span class="n">0</span>,</div><div>&nbsp;&nbsp;<span class="k">"beta"</span>: <span class="b">false</span></div><div class="p">}</div></div>
+      <div class="arrow a pop" style="--t:1.5s">⟶</div>
+      <div class="code panel hot a right" style="--t:1.9s"><h5><span>Your app gets</span><span class="badge">200 · MAP LOCAL</span></h5>
+        <div class="p">{</div><div>&nbsp;&nbsp;<span class="k">"plan"</span>: <span class="s type" style="--n:5;--t:2.5s">"pro"</span>,</div><div>&nbsp;&nbsp;<span class="k">"credits"</span>: <span class="n type" style="--n:4;--t:2.9s">9999</span>,</div><div>&nbsp;&nbsp;<span class="k">"beta"</span>: <span class="b type" style="--n:4;--t:3.3s">true</span></div><div class="p">}</div></div>
+    </div>
+    <div class="cap"><span>Your own JSON or a local file. No backend required.</span></div>
+  </section>
+
+  <!-- S4 delay -->
+  <section class="scene">
+    <div class="head"><div class="kicker a left">// delay &amp; throttle</div><h1 class="a up" style="--t:.15s">Break it <em>before your users do.</em></h1></div>
+    <div class="lanes">
+      <div class="lane panel a up" style="--t:.35s"><span>GET /v2/feed</span><div class="track"><div class="fill" style="--len:.5s; background: var(--green)"></div></div><span class="tagr" style="color:var(--green)">no rule</span></div>
+      <div class="lane panel a up" style="--t:.5s"><span>POST /v2/checkout</span><div class="track"><div class="fill" style="--len:3s; background: linear-gradient(90deg, var(--amber), var(--pink))"></div></div><span class="tagr" style="color:var(--amber)">+3 s delay</span></div>
+      <div class="lane panel a up" style="--t:.65s"><span>cdn.myapp.com/*</span><div class="track"><div class="fill" style="--len:3.7s; background: linear-gradient(90deg, var(--violet), var(--cyan))"></div></div><span class="tagr" style="color:var(--violet)">Slow 3G</span></div>
+    </div>
+    <div class="presets"><span class="chip a pop" style="--t:1.2s">Per endpoint</span><span class="chip a pop" style="--t:1.35s">Per domain</span><span class="chip a pop" style="--t:1.5s">Per app</span><span class="chip a pop" style="--t:1.65s">Fast 4G</span><span class="chip on a pop" style="--t:1.8s">Slow 3G</span><span class="chip a pop" style="--t:1.95s">Edge</span></div>
+    <div class="cap"><span>Delay one endpoint. Throttle a whole domain.</span></div>
+  </section>
+
+  <!-- S5 ws / fold / keys -->
+  <section class="scene">
+    <div class="head"><div class="kicker a left">// deep inspection</div><h1 class="a up" style="--t:.15s">WebSockets. <em>Folding JSON.</em> Shortcuts.</h1></div>
+    <div class="trio">
+      <div class="panel a up" style="--t:.3s"><h5>WebSocket · messages</h5>
+        <div class="msg out a left" style="--t:.6s"><b>↑</b>40{"token":"eyJhbGci…"}<i>text</i></div>
+        <div class="msg a left" style="--t:.9s"><b>↓</b>40{"sid":"x9Kq2"}<i>text</i></div>
+        <div class="msg out a left" style="--t:1.2s"><b>↑</b>42["typing",{"room":7}]<i>text</i></div>
+        <div class="msg a left" style="--t:1.5s"><b>↓</b>42["message",{"id":913,…}]<i>text</i></div>
+        <div class="msg a left" style="--t:1.8s"><b>↓</b>ping<i>2 B</i></div>
+        <div class="msg out a left" style="--t:2.1s"><b>↑</b>pong<i>2 B</i></div>
+      </div>
+      <div class="panel json a up" style="--t:.45s"><h5>Pretty · foldable</h5>
+        <div class="p">{</div>
+        <div>&nbsp;&nbsp;<span class="k">"id"</span>: <span class="n">913</span>,</div>
+        <div><span class="chev">▸</span> <span class="k">"user"</span>: <span class="p">{</span><span class="folded"> … } 3 keys</span></div>
+        <div class="foldable"><div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="k">"name"</span>: <span class="s">"Ada"</span>,</div><div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="k">"role"</span>: <span class="s">"root"</span>,</div><div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="k">"pro"</span>: <span class="b">true</span></div><div>&nbsp;&nbsp;<span class="p">},</span></div></div>
+        <div>&nbsp;&nbsp;<span class="k">"text"</span>: <span class="s">"ship it"</span></div>
+        <div class="p">}</div>
+      </div>
+      <div class="panel a up" style="--t:.6s"><h5>Keyboard first</h5>
+        <div class="keys">
+          <div class="key a pop" style="--t:3.6s">⌘F<small>filter</small></div><div class="key a pop" style="--t:3.75s">⌘K<small>clear</small></div>
+          <div class="key a pop" style="--t:3.9s">⌘N<small>new rule</small></div><div class="key a pop" style="--t:4.05s">⌘1–7<small>jump</small></div>
+          <div class="key a pop" style="--t:4.2s">⇧⌘P<small>proxy on/off</small></div><div class="key a pop" style="--t:4.35s">⌘/<small>all keys</small></div>
+        </div>
+      </div>
+    </div>
+    <div class="cap"><span>WebSockets, message by message. JSON that folds. Shortcuts for everything.</span></div>
+  </section>
+
+  <!-- S6 discovered -->
+  <section class="scene">
+    <div class="head"><div class="kicker a left">// discovered</div><h1 class="a up" style="--t:.15s">See every host. <em>Promote in one click.</em></h1></div>
+    <div class="disc panel a up" style="--t:.3s">
+      <div class="drow a fade" style="--t:.6s">firebaselogging.googleapis.com <span>214 conns</span><div class="btn">+ Proxy</div></div>
+      <div class="drow a fade" style="--t:.8s">api.revenuecat.com <span>37 conns</span><div class="btn">+ Proxy</div></div>
+      <div class="drow hit a fade" style="--t:1s; animation-name: fade, hit; animation-delay: calc(var(--s) + 1s), calc(var(--s) + 2.0s)">payments.myapp.com <span>12 conns</span><div class="btn swap"><s>+ Proxy</s><u>◉ Inspecting</u></div></div>
+      <div class="drow a fade" style="--t:1.2s">*.apple.com <span>96 conns</span><div class="btn">+ Proxy</div></div>
+    </div>
+    <div class="cursor"></div>
+    <div class="cap"><span>Discover every host on the wire, and promote it with one click.</span></div>
+  </section>
+
+  <!-- S7 mcp -->
+  <section class="scene">
+    <div class="head"><div class="kicker a left">// mcp built in</div><h1 class="a up" style="--t:.15s">Your AI agent <em>drives the proxy.</em></h1></div>
+    <div class="term2 panel a up" style="--t:.3s">
+      <div><span class="p">$</span> <span class="type" style="--n:37;--t:.6s">claude mcp add proxima 127.0.0.1:8898</span></div>
+      <div class="a fade" style="--t:1.7s"><span class="ai">›</span> <span class="q">add a 2 second delay to /checkout and mock /me as pro</span></div>
+      <div class="a fade" style="--t:2.3s"><span class="ok">✓</span> add_delay <span class="p">→</span> POST /v2/checkout <span class="n">+2000 ms</span></div>
+      <div class="a fade" style="--t:2.7s"><span class="ok">✓</span> add_map_local <span class="p">→</span> GET /v2/me <span class="s">{"plan":"pro"}</span></div>
+    </div>
+    <div class="cap"><span>It even speaks MCP, so your AI agent can drive the proxy.</span></div>
+  </section>
+
+  <!-- S8 finale -->
+  <section class="scene last">
+    <div class="zeros">
+      <div class="zero panel a pop" style="--t:.25s"><b>$0</b><span>No subscription</span></div>
+      <div class="zero panel a pop" style="--t:1.15s"><b>∞</b><span>No license</span></div>
+      <div class="zero panel a pop" style="--t:2.05s"><b>100%</b><span>Local · no cloud</span></div>
+    </div>
+    <div class="fin">
+      <div class="mark a glitch" style="--t:3.0s">PROXIMA</div>
+      <div class="tag a up" style="--t:3.9s">Free. Native. Entirely yours.</div>
+      <div class="meta a fade" style="--t:4.6s">macOS 14+ · Swift · SwiftUI · SwiftNIO</div>
+    </div>
+  </section>
+
+  <div class="scan"></div><div class="vig"></div>
+  <div class="hud tl"><b>PROXIMA</b> // debug proxy</div>
+  <div class="hud tr"><span class="dot"></span>:8899 listening</div>
+  <div id="bar"></div>
+</div>
+<script>
+// Every animation is CSS, offset by each scene's --s. The renderer pauses them all and seeks frame by frame.
+window.setup = (T) => {
+  document.documentElement.style.setProperty('--total', T.total + 's');
+  document.querySelectorAll('.scene').forEach((el, i) => {
+    el.style.setProperty('--s', T.scenes[i].start + 's');
+    el.style.setProperty('--d', (T.scenes[i].end - T.scenes[i].start) + 's');
+  });
+  document.body.offsetHeight;
+  window.anims = document.getAnimations();
+};
+window.seek = (t) => new Promise(done => {
+  for (const a of window.anims) { a.pause(); a.currentTime = t * 1000; }
+  requestAnimationFrame(() => requestAnimationFrame(done));
+});
+if (location.search.includes('preview')) {       // open promo.html?preview in a browser to watch it live
+  let s = 0; const scenes = [6.5, 7, 4.8, 5, 5.2, 5.6, 4.3, 4.6, 8].map(d => ({ start: s, end: (s += d) }));
+  window.setup({ total: s, scenes });
+}
+</script>
+</body>
+</html>
