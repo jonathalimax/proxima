@@ -30,10 +30,11 @@ enum QuickFilter: String, CaseIterable, Identifiable {
 
 /// Kind of request, like the browser dev-tools "Fetch/XHR · Doc · JS · CSS · Img …" chips.
 enum ResourceType: String, CaseIterable, Identifiable {
-    case all = "All", api = "API", html = "HTML", js = "JS", css = "CSS", image = "Images", font = "Fonts", media = "Media", other = "Other"
+    case all = "All", api = "API", html = "HTML", js = "JS", css = "CSS", image = "Images", font = "Fonts", media = "Media", ws = "WS", other = "Other"
     var id: String { rawValue }
 
     static func of(_ f: Flow) -> ResourceType {
+        if f.isWebSocket { return .ws }
         let ct = (f.contentType ?? "").lowercased()
         let dest = (f.requestHeader("Sec-Fetch-Dest") ?? "").lowercased()
         if ct.contains("json") || ct.contains("grpc") || ct.contains("graphql") { return .api }
@@ -88,6 +89,7 @@ final class AppModel {
     var domainCounts: [String: Int] = [:]
     var appCounts: [ClientKey: Int] = [:]
     var discovered: [String: DiscoveredHost] = [:]
+    var wsMessages: [UUID: [WSMessage]] = [:]
     var collapsedSections: Set<String> = []
     var stats = UsageStats()
     var launchAtLogin = false
@@ -96,6 +98,10 @@ final class AppModel {
     var quickFilter: QuickFilter = .all
     var typeFilter: ResourceType = .all
     var searchText = ""
+    var ruleSearch = ""
+    var domainSearch = ""
+    var jumpToLatestToken = 0
+    var formatJSONToken = 0
 
     // Navigation / selection
     var sidebar: SidebarItem? = .all
@@ -150,12 +156,16 @@ final class AppModel {
             if let c = flow.client { appCounts[c, default: 0] += 1 }
             while order.count > maxFlows {
                 let oldest = order.removeFirst()
-                if let f = flows.removeValue(forKey: oldest) { decrement(f.host); decrement(app: f.client) }
+                if let f = flows.removeValue(forKey: oldest) { decrement(f.host); decrement(app: f.client); wsMessages[oldest] = nil }
             }
         case .flowUpdated(let flow):
             guard let old = flows[flow.id] else { return }
             if old.state == .pending, flow.state != .pending, !flow.isTunnelOnly { countCompleted(flow) }
             flows[flow.id] = flow
+        case .wsMessage(let flowID, let message):
+            guard isRecording, flows[flowID] != nil else { return }
+            wsMessages[flowID, default: []].append(message)
+            if (wsMessages[flowID]?.count ?? 0) > 10_000 { wsMessages[flowID]?.removeFirst(1_000) }
         case .hostSeen(let host, _, let client):
             guard isRecording, !rules.isIncluded(host) else { return }
             var d = discovered[host] ?? DiscoveredHost(host: host)
@@ -222,6 +232,7 @@ final class AppModel {
         order = []
         domainCounts = [:]
         appCounts = [:]
+        wsMessages = [:]
         selectedFlowID = nil
         switch sidebar { case .domain, .app: sidebar = .all; default: break }
     }
@@ -262,6 +273,81 @@ final class AppModel {
     func sectionExpanded(_ id: String) -> Binding<Bool> {
         Binding(get: { !self.collapsedSections.contains(id) },
                 set: { if $0 { self.collapsedSections.remove(id) } else { self.collapsedSections.insert(id) } })
+    }
+
+    // MARK: Keyboard-shortcut actions
+
+    var filteredMapRules: [MapLocalRule] {
+        let q = ruleSearch.trimmingCharacters(in: .whitespaces).lowercased()
+        return q.isEmpty ? rules.mapLocal : rules.mapLocal.filter { ($0.name + " " + matcherSummary($0.matcher)).lowercased().contains(q) }
+    }
+    var filteredDelayRules: [DelayRule] {
+        let q = ruleSearch.trimmingCharacters(in: .whitespaces).lowercased()
+        return q.isEmpty ? rules.delays : rules.delays.filter { ($0.name + " " + matcherSummary($0.matcher)).lowercased().contains(q) }
+    }
+    var filteredProxiedHosts: [String] {
+        let q = domainSearch.trimmingCharacters(in: .whitespaces).lowercased()
+        return q.isEmpty ? rules.includeHosts : rules.includeHosts.filter { $0.lowercased().contains(q) }
+    }
+
+    /// ⌘F: focus the search field of whatever screen is showing (or the find bar of a text editor).
+    func focusSearch() {
+        guard let window = NSApp.keyWindow else { NSSound.beep(); return }
+        if let tv = window.firstResponder as? NSTextView, !tv.isFieldEditor {
+            tv.usesFindBar = true
+            let item = NSMenuItem()
+            item.tag = Int(NSTextFinder.Action.showFindInterface.rawValue)
+            tv.performTextFinderAction(item)
+            return
+        }
+        func find(_ v: NSView) -> NSSearchField? {
+            if let f = v as? NSSearchField { return f }
+            for s in v.subviews { if let f = find(s) { return f } }
+            return nil
+        }
+        if let root = window.contentView?.superview ?? window.contentView, let field = find(root) {
+            window.makeFirstResponder(field)
+            field.selectText(nil)
+        } else {
+            NSSound.beep()   // this screen has nothing to filter
+        }
+    }
+
+    func newRule() {
+        if sidebar == .delay { addDelayRule() } else { sidebar = .mapLocal; addMapRule() }
+    }
+
+    func duplicateSelectedRule() {
+        switch sidebar {
+        case .delay:
+            if let id = selectedDelayRuleID, var r = rules.delays.first(where: { $0.id == id }) { r.id = UUID(); r.name += " copy"; addDelayRule(r) }
+        case .mapLocal:
+            if let id = selectedMapRuleID, var r = rules.mapLocal.first(where: { $0.id == id }) { r.id = UUID(); r.name += " copy"; addMapRule(r) }
+        default: break
+        }
+    }
+
+    func toggleSelectedRule() {
+        switch sidebar {
+        case .delay:
+            if let id = selectedDelayRuleID { updateRules { if let i = $0.delays.firstIndex(where: { $0.id == id }) { $0.delays[i].isEnabled.toggle() } } }
+        case .mapLocal:
+            if let id = selectedMapRuleID { updateRules { if let i = $0.mapLocal.firstIndex(where: { $0.id == id }) { $0.mapLocal[i].isEnabled.toggle() } } }
+        default: break
+        }
+    }
+
+    func deleteSelectedRule() {
+        switch sidebar {
+        case .delay: if let id = selectedDelayRuleID { deleteDelayRule(id) }
+        case .mapLocal: if let id = selectedMapRuleID { deleteMapRule(id) }
+        default: break
+        }
+    }
+
+    func copyToPasteboard(_ s: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(s, forType: .string)
     }
 
     func delayApp(_ key: ClientKey) {
@@ -369,17 +455,50 @@ final class AppModel {
 
     // MARK: Proxied domains (the only hosts Proxima decrypts & records)
 
-    func addProxiedHost(_ raw: String) {
+    enum DomainMode: String, CaseIterable, Identifiable {
+        case inspect = "Inspect", tunnel = "Tunnel only"
+        var id: String { rawValue }
+    }
+
+    /// Inspect = decrypted and fully visible. Tunnel only = connection is listed but never decrypted
+    /// (SSL bypass — for apps that pin certificates).
+    func domainMode(of host: String) -> DomainMode {
+        rules.sslBypassHosts.contains(host) ? .tunnel : .inspect
+    }
+
+    func setDomainMode(_ host: String, _ mode: DomainMode) {
+        updateRules { r in
+            if !r.includeHosts.contains(host) { r.includeHosts.append(host) }   // keep it listed in Traffic
+            switch mode {
+            case .inspect: r.sslBypassHosts.removeAll { $0 == host }
+            case .tunnel: if !r.sslBypassHosts.contains(host) { r.sslBypassHosts.append(host) }
+            }
+        }
+    }
+
+    /// Every domain the user manages: proxied ones, plus any legacy bypass-only entries.
+    var domainEntries: [(host: String, mode: DomainMode)] {
+        let q = domainSearch.trimmingCharacters(in: .whitespaces).lowercased()
+        var hosts = rules.includeHosts
+        for h in rules.sslBypassHosts where !hosts.contains(h) { hosts.append(h) }
+        return hosts.filter { q.isEmpty || $0.lowercased().contains(q) }.map { ($0, domainMode(of: $0)) }
+    }
+
+    func addProxiedHost(_ raw: String, mode: DomainMode = .inspect) {
         var h = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if let u = URL(string: h), let host = u.host, h.contains("://") { h = host }
         h = h.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard !h.isEmpty, !rules.includeHosts.contains(h) else { return }
-        updateRules { $0.includeHosts.append(h) }
-        bumpStats { $0.domainsProxied += 1 }
+        guard !h.isEmpty else { return }
+        let isNew = !rules.includeHosts.contains(h)
+        setDomainMode(h, mode)
+        if isNew { bumpStats { $0.domainsProxied += 1 } }
     }
 
     func removeProxiedHost(_ host: String) {
-        updateRules { $0.includeHosts.removeAll { $0 == host } }
+        updateRules { r in
+            r.includeHosts.removeAll { $0 == host }
+            r.sslBypassHosts.removeAll { $0 == host }
+        }
     }
 
     func setThrottle(_ profile: ThrottleProfile) {

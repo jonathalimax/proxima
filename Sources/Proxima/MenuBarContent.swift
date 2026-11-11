@@ -12,10 +12,12 @@ struct MenuBarContent: View {
         Text(running ? "Proxima — listening on :\(String(model.status.port))" : "Proxima — stopped")
 
         Button(running ? "Stop Proxy" : "Start Proxy") { Task { await model.toggleProxy() } }
+            .shortcut(Shortcuts.toggleProxy)
 
         Toggle("Use as macOS System Proxy", isOn: Binding(
             get: { model.systemProxyOn },
             set: { model.setSystemProxy($0) }))
+            .shortcut(Shortcuts.systemProxy)
             .disabled(!running)
 
         Menu("Network: \(model.rules.throttle.name)") {

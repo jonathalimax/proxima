@@ -166,7 +166,7 @@ struct MapLocalView: View {
         RuleSplit {
             VStack(spacing: 0) {
                 List(selection: $model.selectedMapRuleID) {
-                    ForEach(groupRules(model.rules.mapLocal, \.matcher), id: \.key) { group in
+                    ForEach(groupRules(model.filteredMapRules, \.matcher), id: \.key) { group in
                         Section(isExpanded: model.sectionExpanded("ml:" + group.key)) {
                             ForEach(group.rules) { rule in
                                 RuleRow(name: rule.name, subtitle: matcherSummary(rule.matcher),
@@ -196,6 +196,7 @@ struct MapLocalView: View {
                 }
             }
         }
+        .searchable(text: $model.ruleSearch, placement: .toolbar, prompt: "Filter rules  (\(Shortcuts.find.display))")
         .navigationTitle("Map Local")
         .navigationSubtitle("\(model.rules.mapLocal.filter(\.isEnabled).count) active")
         .onAppear {
@@ -206,6 +207,7 @@ struct MapLocalView: View {
 
 struct MapLocalEditor: View {
     @Binding var rule: MapLocalRule
+    @Environment(AppModel.self) private var model
 
     private enum Kind: String { case inline = "Inline", file = "File" }
 
@@ -258,7 +260,7 @@ struct MapLocalEditor: View {
                             Button { if let s = JSONTools.format(inlineText.wrappedValue) { inlineText.wrappedValue = s } } label: {
                                 Label("Format JSON", systemImage: "text.alignleft")
                             }
-                            .help("Pretty-print and validate the JSON")
+                            .tip("Pretty-print and validate the JSON", Shortcuts.formatJSON)
                             Button { if let s = JSONTools.format(inlineText.wrappedValue, minify: true) { inlineText.wrappedValue = s } } label: {
                                 Label("Minify", systemImage: "arrow.down.right.and.arrow.up.left")
                             }
@@ -302,6 +304,9 @@ struct MapLocalEditor: View {
             }
         }
         .formStyle(.grouped)
+        .onChange(of: model.formatJSONToken) { _, _ in
+            if case .inline = rule.source, let s = JSONTools.format(inlineText.wrappedValue) { inlineText.wrappedValue = s }
+        }
     }
 
     private func chooseFile() {
@@ -330,7 +335,7 @@ struct DelayView: View {
             RuleSplit {
                 VStack(spacing: 0) {
                     List(selection: $model.selectedDelayRuleID) {
-                        ForEach(groupRules(model.rules.delays, \.matcher), id: \.key) { group in
+                        ForEach(groupRules(model.filteredDelayRules, \.matcher), id: \.key) { group in
                             Section(isExpanded: model.sectionExpanded("dl:" + group.key)) {
                                 ForEach(group.rules) { rule in
                                     RuleRow(name: rule.name,
@@ -362,6 +367,7 @@ struct DelayView: View {
                 }
             }
         }
+        .searchable(text: $model.ruleSearch, placement: .toolbar, prompt: "Filter rules  (\(Shortcuts.find.display))")
         .navigationTitle("Delay & Throttle")
         .onAppear {
             if model.selectedDelayRuleID == nil { model.selectedDelayRuleID = model.rules.delays.first?.id }
@@ -442,8 +448,8 @@ struct ThrottleCard: View {
 
 func listFooter(add: @escaping () -> Void, remove: @escaping () -> Void, canRemove: Bool) -> some View {
     HStack(spacing: 4) {
-        Button(action: add) { Image(systemName: "plus") }.help("Add rule")
-        Button(action: remove) { Image(systemName: "minus") }.disabled(!canRemove).help("Remove selected rule")
+        Button(action: add) { Image(systemName: "plus") }.tip("Add rule", Shortcuts.newRule)
+        Button(action: remove) { Image(systemName: "minus") }.disabled(!canRemove).tip("Remove selected rule", Shortcuts.deleteRule)
         Spacer()
     }
     .buttonStyle(.borderless)

@@ -19,6 +19,7 @@ struct ContentView: View {
             case .proxied: ProxiedDomainsView()
             }
         }
+        .onChange(of: model.sidebar) { _, _ in model.ruleSearch = ""; model.domainSearch = "" }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 ThrottleMenu()
@@ -47,24 +48,31 @@ struct SidebarView: View {
             Section("Proxima", isExpanded: model.sectionExpanded("Proxima")) {
                 SidebarLabel(title: "Proxied Domains", icon: "scope", color: .pink)
                     .badge(model.rules.includeHosts.count)
+                    .tip("Proxied Domains", Shortcuts.goDomains)
                     .tag(SidebarItem.proxied)
                 SidebarLabel(title: "Map Local", icon: "doc.on.doc.fill", color: .green)
                     .badge(model.rules.mapLocal.filter(\.isEnabled).count)
+                    .tip("Map Local", Shortcuts.goMapLocal)
                     .tag(SidebarItem.mapLocal)
                 SidebarLabel(title: "Delay & Throttle", icon: "tortoise.fill", color: .orange)
                     .badge(model.rules.delays.filter(\.isEnabled).count)
+                    .tip("Delay & Throttle", Shortcuts.goDelay)
                     .tag(SidebarItem.delay)
                 SidebarLabel(title: "Insights", icon: "sparkles", color: .yellow)
+                    .tip("Insights & tips", Shortcuts.goInsights)
                     .tag(SidebarItem.insights)
                 SidebarLabel(title: "Setup", icon: "qrcode", color: .purple)
+                    .tip("Setup", Shortcuts.goSetup)
                     .tag(SidebarItem.setup)
             }
             Section("Traffic", isExpanded: model.sectionExpanded("Traffic")) {
                 SidebarLabel(title: "All Traffic", icon: "waveform.path.ecg", color: .blue)
                     .badge(model.order.count)
+                    .tip("All traffic", Shortcuts.goTraffic)
                     .tag(SidebarItem.all)
                 SidebarLabel(title: "Discovered", icon: "eye", color: .orange)
                     .badge(model.discoveredHosts().count)
+                    .tip("Discovered domains", Shortcuts.goDiscovered)
                     .tag(SidebarItem.discovered)
             }
             ForEach(model.appGroups, id: \.title) { g in
@@ -88,6 +96,13 @@ struct SidebarView: View {
                         .tag(SidebarItem.domain(d.host))
                         .contextMenu {
                             Button("Delay this domain…") { model.delayDomain(d.host) }
+                            Divider()
+                            if model.domainMode(of: d.host) == .tunnel {
+                                Button("Inspect (decrypt)") { model.setDomainMode(d.host, .inspect) }
+                            } else {
+                                Button("Tunnel only (SSL bypass)") { model.setDomainMode(d.host, .tunnel) }
+                            }
+                            Button("Stop proxying", role: .destructive) { model.removeProxiedHost(d.host) }
                         }
                 }
             }
@@ -141,7 +156,7 @@ struct ThrottleMenu: View {
             Label(active ? current.name : "Network", systemImage: "tortoise.fill")
                 .foregroundStyle(active ? Color.orange : Color.secondary)
         }
-        .help("Simulate a slow network")
+        .help("Simulate a slow network  (\(Shortcuts.throttle(0).display) … 4 to switch)")
     }
 }
 
@@ -157,6 +172,6 @@ struct ProxyToggleButton: View {
                 Text(model.status.isRunning ? ":\(String(model.status.port))" : "Stopped")
             }
         }
-        .help(model.status.isRunning ? "Stop proxy" : "Start proxy")
+        .tip(model.status.isRunning ? "Stop proxy" : "Start proxy", Shortcuts.toggleProxy)
     }
 }

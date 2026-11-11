@@ -22,7 +22,7 @@ struct FlowDetailView: View {
     @State private var tab: Tab = .response
     @State private var part: Part = .body
 
-    enum Tab: String, CaseIterable { case request = "Request", response = "Response", timing = "Timing" }
+    enum Tab: String, CaseIterable { case messages = "Messages", request = "Request", response = "Response", timing = "Timing" }
     enum Part: String, CaseIterable { case headers = "Headers", body = "Body" }
 
     var body: some View {
@@ -31,10 +31,10 @@ struct FlowDetailView: View {
             Divider()
             HStack {
                 Picker("", selection: $tab) {
-                    ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    ForEach(Tab.allCases.filter { flow.isWebSocket || $0 != .messages }, id: \.self) { Text($0.rawValue).tag($0) }
                 }
-                .pickerStyle(.segmented).labelsHidden().frame(width: 260)
-                if tab != .timing {
+                .pickerStyle(.segmented).labelsHidden().frame(width: flow.isWebSocket ? 340 : 260)
+                if tab != .timing && tab != .messages {
                     Picker("", selection: $part) {
                         ForEach(Part.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
@@ -47,6 +47,8 @@ struct FlowDetailView: View {
             content
         }
         .background(Color(nsColor: .textBackgroundColor))
+        .onAppear { if flow.isWebSocket { tab = .messages } }
+        .onChange(of: flow.id) { _, _ in tab = flow.isWebSocket ? .messages : (tab == .messages ? .response : tab) }
     }
 
     private var summary: some View {
@@ -74,6 +76,8 @@ struct FlowDetailView: View {
     @ViewBuilder
     private var content: some View {
         switch tab {
+        case .messages:
+            WebSocketMessagesView(flow: flow)
         case .request:
             if part == .headers {
                 HeadersView(headers: flow.requestHeaders, query: flow.query)

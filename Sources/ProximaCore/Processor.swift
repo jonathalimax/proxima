@@ -45,6 +45,8 @@ extension ProxyCore {
                         requestHeaders: head.headers.map { HTTPHeader(name: $0.name, value: $0.value) },
                         requestBody: req.body.prefix(maxStoredBody).asData)
         let recorded = isIncluded(host)
+        let isUpgrade = (head.headers.first(name: "Upgrade") ?? "").lowercased() == "websocket"
+        flow.isWebSocket = isUpgrade
         var clientApp: String?
         if recorded {
             let key = await clients.resolve(remote: channel.remoteAddress, userAgent: head.headers.first(name: "User-Agent"))
@@ -58,6 +60,13 @@ extension ProxyCore {
         ProxyLog.write("\(flow.id.uuidString.prefix(6)) → \(head.method.rawValue) \(host)\(path) recorded=\(recorded) tunnel=\(tunnel != nil)")
         let rules = recorded ? ruleStore.rules : RuleSet()
         let t0 = Date()
+
+        // WebSocket: relay the upgraded connection and record every message.
+        if isUpgrade {
+            await relayWebSocket(req: req, channel: channel, scheme: scheme, host: host, port: port,
+                                 path: path, query: query, flow: flow, recorded: recorded)
+            return false
+        }
 
         // 3. Map Local, else upstream.
         var status = 502

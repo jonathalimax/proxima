@@ -17,7 +17,8 @@ enum Glob {
     }
 
     static func hostMatches(_ pattern: String, _ host: String) -> Bool {
-        let pat = pattern.trimmingCharacters(in: .whitespaces)
+        var pat = pattern.trimmingCharacters(in: .whitespaces)
+        if let r = pat.range(of: #":\d+$"#, options: .regularExpression) { pat.removeSubrange(r) }   // "host:443" → "host"
         if pat.isEmpty { return true }
         if match(pat, host) { return true }
         if pat.hasPrefix("*.") { return host.lowercased() == String(pat.dropFirst(2)).lowercased() }

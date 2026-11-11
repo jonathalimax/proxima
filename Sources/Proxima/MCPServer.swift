@@ -147,6 +147,9 @@ final class MCPServer {
         tool("get_flow", "Full detail of one captured request: headers and bodies (bodies truncated to 20 KB).",
              ["id": ["type": "string", "description": "flow id (or its first 6+ characters)"]], required: ["id"]),
         tool("list_discovered_hosts", "Domains passing through the proxy that are NOT being proxied/decrypted (candidates to add with add_proxied_host), with request counts and the apps that used them."),
+        tool("list_websocket_messages", "Messages exchanged on a captured WebSocket connection (use list_flows with type WS to find one). direction: sent (client→server) or received.",
+             ["id": ["type": "string", "description": "flow id (or its first 6+ characters)"], "direction": ["type": "string", "enum": ["sent", "received"]],
+              "limit": ["type": "integer", "description": "newest N messages, default 50, max 500"]], required: ["id"]),
         tool("clear_traffic", "Clear all captured traffic."),
         tool("list_rules", "List Map Local rules, delay rules, throttle, proxied domains and SSL bypass hosts."),
         tool("add_map_local", "Answer matching requests with a local response instead of the real server. Provide `body` (inline, e.g. JSON) or `file` (path). The host is added to Proxied Domains automatically.",
@@ -161,6 +164,8 @@ final class MCPServer {
         tool("set_throttle", "Set the global network throttle: a preset name (No Throttle, Fast 4G, Slow 3G, Edge, Very Bad Network) or custom latency_seconds/download_kbps.",
              ["preset": s, "latency_seconds": n, "download_kbps": ["type": "integer"]]),
         tool("add_proxied_host", "Add a domain Proxima decrypts and records (wildcards like *.example.com ok).", ["host": s], required: ["host"]),
+        tool("set_domain_mode", "Choose how a proxied domain is handled: inspect (decrypt and show requests) or tunnel (listed but never decrypted — SSL bypass for certificate-pinned apps). Adds the domain if needed.",
+             ["host": s, "mode": ["type": "string", "enum": ["inspect", "tunnel"]]], required: ["host", "mode"]),
         tool("remove_proxied_host", "Stop proxying a domain.", ["host": s], required: ["host"]),
         tool("start_proxy", "Start the proxy."),
         tool("stop_proxy", "Stop the proxy (also turns off the macOS system proxy if Proxima enabled it)."),
@@ -208,6 +213,23 @@ final class MCPServer {
         case "list_discovered_hosts":
             return json(["hosts": model.discoveredHosts().prefix(100).map {
                 ["host": $0.host, "count": $0.count, "apps": Array($0.apps.keys), "lastSeen": ISO8601DateFormatter().string(from: $0.lastSeen)] as [String: Any]
+            }])
+        case "list_websocket_messages":
+            let key = (a["id"] as? String ?? "").lowercased()
+            guard !key.isEmpty, let f = model.flows.values.first(where: { $0.id.uuidString.lowercased().hasPrefix(key) }) else {
+                throw ToolError(message: "No flow with id \(key)")
+            }
+            guard f.isWebSocket else { throw ToolError(message: "That request is not a WebSocket") }
+            let limit = min(max(a["limit"] as? Int ?? 50, 1), 500)
+            let dir = a["direction"] as? String
+            let msgs = (model.wsMessages[f.id] ?? []).filter { dir == nil || $0.direction.rawValue == dir }.suffix(limit)
+            return json(["url": f.url, "total": model.wsMessages[f.id]?.count ?? 0, "messages": msgs.map { m -> [String: Any] in
+                var d: [String: Any] = ["direction": m.direction.rawValue, "type": m.kind.rawValue, "bytes": m.size,
+                                        "time": ISO8601DateFormatter().string(from: m.time)]
+                if let c = m.closeInfo { d["closeCode"] = c.code; d["closeReason"] = c.reason }
+                else if let t = m.text { d["text"] = t.count > 4000 ? String(t.prefix(4000)) + "…[truncated]" : t }
+                else { d["binaryPreviewHex"] = m.data.prefix(64).map { String(format: "%02x", $0) }.joined() }
+                return d
             }])
         case "clear_traffic":
             model.clear(); return "Cleared."
@@ -279,6 +301,11 @@ final class MCPServer {
         case "add_proxied_host":
             guard let h = a["host"] as? String, !h.isEmpty else { throw ToolError(message: "host is required") }
             model.addProxiedHost(h); return "Proxied domains: " + model.rules.includeHosts.joined(separator: ", ")
+        case "set_domain_mode":
+            guard let h = (a["host"] as? String)?.trimmingCharacters(in: .whitespaces).lowercased(), !h.isEmpty,
+                  let m = a["mode"] as? String, ["inspect", "tunnel"].contains(m) else { throw ToolError(message: "host and mode (inspect|tunnel) are required") }
+            model.addProxiedHost(h, mode: m == "tunnel" ? .tunnel : .inspect)
+            return "\(h): \(m)."
         case "remove_proxied_host":
             guard let h = a["host"] as? String, !h.isEmpty else { throw ToolError(message: "host is required") }
             model.removeProxiedHost(h.lowercased()); return "Proxied domains: " + model.rules.includeHosts.joined(separator: ", ")
@@ -312,6 +339,7 @@ final class MCPServer {
         d["type"] = ResourceType.of(f).rawValue
         if let c = f.client { d["app"] = c.app; d["device"] = c.device; d["source"] = c.kind.rawValue }
         if f.isTunnelOnly { d["tunnelOnly"] = true }
+        if f.isWebSocket { d["websocket"] = true; d["messages"] = model.wsMessages[f.id]?.count ?? 0 }
         return d
     }
 

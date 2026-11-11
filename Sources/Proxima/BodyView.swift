@@ -10,6 +10,8 @@ struct BodyView: View {
     @State private var mode: Mode = .pretty
     @State private var rendered = AttributedString()
     @State private var note: String?
+    @State private var tree: JSONNode?
+    @State private var collapsed: Set<String> = []
 
     private struct Key: Hashable { let identity: String; let count: Int; let mode: Mode }
 
@@ -38,6 +40,16 @@ struct BodyView: View {
                     }
                     .pickerStyle(.segmented).labelsHidden().frame(width: 200)
                     if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
+                    if mode == .pretty, let tree {
+                        Button { collapsed = Set(JSONFlatten.containerPaths(tree).filter { $0 != "$" }) } label: {
+                            Label("Collapse all", systemImage: "arrow.down.right.and.arrow.up.left")
+                        }
+                        .buttonStyle(.borderless).controlSize(.small).help("Fold every object and array")
+                        Button { collapsed = [] } label: {
+                            Label("Expand all", systemImage: "arrow.up.left.and.arrow.down.right")
+                        }
+                        .buttonStyle(.borderless).controlSize(.small).help("Unfold everything")
+                    }
                     Spacer()
                     Text(Fmt.bytes(data.count)).font(.caption).foregroundStyle(.secondary)
                     Button {
@@ -47,6 +59,9 @@ struct BodyView: View {
                         .buttonStyle(.borderless).help("Copy body")
                 }
                 .padding(.horizontal, 16).padding(.vertical, 6)
+                if mode == .pretty, let tree {
+                    JSONTreeView(root: tree, collapsed: $collapsed)
+                } else {
                 ScrollView(.vertical) {
                     Text(rendered)
                         .font(.system(size: 12, design: .monospaced))
@@ -54,6 +69,7 @@ struct BodyView: View {
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
+                }
                 }
             }
             .task(id: Key(identity: identity, count: data.count, mode: mode)) { render() }
@@ -64,6 +80,7 @@ struct BodyView: View {
         let limit = 300_000
         let slice = data.prefix(limit)
         note = data.count > limit ? "Showing first \(limit / 1000) KB" : nil
+        tree = nil
         switch mode {
         case .hex:
             rendered = AttributedString(Self.hexDump(Data(slice.prefix(8192))))
@@ -73,6 +90,11 @@ struct BodyView: View {
             guard String(data: Data(slice), encoding: .utf8) != nil else {
                 rendered = AttributedString(Self.hexDump(Data(slice.prefix(8192))))
                 note = "Binary — showing hex"
+                return
+            }
+            if data.count <= limit, data.count <= 2_000_000, var parser = Optional(JSONTreeParser(data)), let node = parser.parse() {
+                tree = node
+                collapsed = []
                 return
             }
             if data.count <= limit,

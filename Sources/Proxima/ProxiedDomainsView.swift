@@ -5,55 +5,81 @@ import ProximaCore
 struct ProxiedDomainsView: View {
     @Environment(AppModel.self) private var model
     @State private var draft = ""
+    @State private var tab: AppModel.DomainMode = .inspect
+
+    private var all: [(host: String, mode: AppModel.DomainMode)] { model.domainEntries }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Card(title: "Proxied Domains", icon: "scope") {
-                    Text("Only these domains are decrypted and shown in Traffic. All other connections pass straight through, untouched — your other apps, browsers and tools keep working normally.")
-                        .font(.callout).foregroundStyle(.secondary)
-                    HStack {
-                        TextField("example.com or *.example.com", text: $draft)
-                            .textFieldStyle(.roundedBorder)
-                            .onSubmit(add)
-                        Button("Add", action: add)
-                            .buttonStyle(.borderedProminent)
-                            .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                    if model.rules.includeHosts.isEmpty {
-                        Label("Nothing is being intercepted yet. Add your site or API host above.", systemImage: "info.circle")
-                            .font(.callout).foregroundStyle(.orange)
-                    } else {
-                        VStack(spacing: 0) {
-                            ForEach(model.rules.includeHosts, id: \.self) { host in
-                                HStack {
-                                    Image(systemName: "globe").foregroundStyle(.teal)
-                                    Text(host).fontWeight(.medium)
-                                    Spacer()
-                                    Button { model.removeProxiedHost(host) } label: {
-                                        Image(systemName: "minus.circle.fill").foregroundStyle(.red)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .help("Stop proxying \(host)")
-                                }
-                                .padding(.vertical, 8)
-                                Divider()
-                            }
-                        }
+        @Bindable var model = model
+        let entries = all
+        let counts = Dictionary(grouping: entries, by: \.mode).mapValues(\.count)
+        let shown = entries.filter { $0.mode == tab }
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 12) {
+                Picker("", selection: $tab) {
+                    ForEach(AppModel.DomainMode.allCases) { m in
+                        Text("\(m.rawValue)  \(counts[m] ?? 0)").tag(m)
                     }
                 }
-                Text("Tip: browsers like Firefox/Zen keep their own certificate store and won't trust the Proxima CA — use Safari/Chrome, or import ProximaCA.pem in the browser's certificate settings. Apps that pin certificates must not be on this list.")
-                    .font(.caption).foregroundStyle(.secondary)
+                .pickerStyle(.segmented).labelsHidden()
+                Text(tab == .inspect
+                     ? "Decrypted and fully visible in Traffic (headers, bodies, Map Local, delay). Wildcards like *.example.com work."
+                     : "Listed in Traffic but never decrypted — use for apps that pin certificates. Map Local and delay can't apply here.")
+                    .font(.callout).foregroundStyle(.secondary)
+                HStack {
+                    TextField(tab == .inspect ? "Add a domain to inspect — example.com or *.example.com"
+                                              : "Add a domain to tunnel — example.com or *.example.com", text: $draft)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit(add)
+                    Button("Add", action: add)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
             }
-            .padding(24)
-            .frame(maxWidth: 760, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 12)
+            Divider()
+            if shown.isEmpty {
+                ContentUnavailableView(model.domainSearch.isEmpty ? "No \(tab.rawValue.lowercased()) domains" : "No domain matches the filter",
+                                       systemImage: tab == .inspect ? "globe" : "lock.open",
+                                       description: Text(model.domainSearch.isEmpty ? "Add one above, or right-click a host in Discovered or Traffic." : ""))
+            } else {
+                List {
+                    ForEach(shown, id: \.host) { entry in row(entry.host, entry.mode) }
+                }
+                .listStyle(.inset)
+            }
         }
+        .searchable(text: $model.domainSearch, placement: .toolbar, prompt: "Filter domains  (\(Shortcuts.find.display))")
         .navigationTitle("Proxied Domains")
     }
 
+    private func row(_ host: String, _ mode: AppModel.DomainMode) -> some View {
+        let other: AppModel.DomainMode = mode == .inspect ? .tunnel : .inspect
+        return HStack(spacing: 10) {
+            Image(systemName: mode == .inspect ? "globe" : "lock.open.fill")
+                .foregroundStyle(mode == .inspect ? Color.teal : Color.purple)
+                .frame(width: 20)
+            Text(host).fontWeight(.medium).textSelection(.enabled)
+            Spacer()
+            Button("Move to \(other.rawValue)") { model.setDomainMode(host, other) }
+                .buttonStyle(.borderless).foregroundStyle(.secondary).font(.caption)
+            Button { model.removeProxiedHost(host) } label: {
+                Image(systemName: "minus.circle.fill").foregroundStyle(.red)
+            }
+            .buttonStyle(.plain)
+            .help("Remove \(host)")
+        }
+        .padding(.vertical, 3)
+        .contextMenu {
+            Button("Move to \(other.rawValue)") { model.setDomainMode(host, other) }
+            Divider()
+            Button("Copy domain") { model.copyToPasteboard(host) }
+            Button("Remove", role: .destructive) { model.removeProxiedHost(host) }
+        }
+    }
+
     private func add() {
-        model.addProxiedHost(draft)
+        model.addProxiedHost(draft, mode: tab)
         draft = ""
     }
 }

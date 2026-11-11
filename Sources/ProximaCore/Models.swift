@@ -10,6 +10,28 @@ public struct HTTPHeader: Hashable, Sendable, Codable {
 
 public enum FlowState: String, Sendable, Codable { case pending, completed, failed }
 
+/// One WebSocket message (a complete message, not a frame).
+public struct WSMessage: Identifiable, Hashable, Sendable {
+    public enum Direction: String, Sendable { case sent, received }      // sent = client → server
+    public enum Kind: String, Sendable { case text, binary, ping, pong, close }
+    public let id = UUID()
+    public var direction: Direction
+    public var kind: Kind
+    public var data: Data          // capped at 1 MB
+    public var size: Int           // real payload size
+    public var time: Date
+    public init(direction: Direction, kind: Kind, data: Data, size: Int, time: Date = Date()) {
+        self.direction = direction; self.kind = kind; self.data = data; self.size = size; self.time = time
+    }
+    public var text: String? { String(data: data, encoding: .utf8) }
+    /// Close frames: status code + reason.
+    public var closeInfo: (code: Int, reason: String)? {
+        guard kind == .close, data.count >= 2 else { return nil }
+        let b = [UInt8](data)
+        return (Int(b[0]) << 8 | Int(b[1]), String(decoding: b.dropFirst(2), as: UTF8.self))
+    }
+}
+
 public enum ClientKind: String, Sendable, Hashable { case mac, simulator, device }
 
 /// Which app / device a request came from.
@@ -41,6 +63,7 @@ public struct Flow: Identifiable, Hashable, Sendable {
     public var appliedDelay: TimeInterval         // seconds injected by delay rules / throttle
     public var isTunnelOnly: Bool        // HTTPS CONNECT not decrypted (passthrough)
     public var client: ClientKey?        // app + device the request came from (nil = unknown)
+    public var isWebSocket: Bool         // upgraded to a WebSocket; messages arrive as .wsMessage events
 
     public init(id: UUID = UUID(), method: String, scheme: String, host: String, port: Int,
                 path: String, query: String? = nil, requestHeaders: [HTTPHeader] = [],
@@ -50,7 +73,7 @@ public struct Flow: Identifiable, Hashable, Sendable {
         self.requestBody = requestBody; self.statusCode = nil; self.responseHeaders = []
         self.responseBody = Data(); self.state = .pending; self.errorMessage = nil
         self.startedAt = startedAt; self.duration = nil; self.appliedMapLocalRuleName = nil
-        self.appliedDelay = 0; self.isTunnelOnly = false; self.client = nil
+        self.appliedDelay = 0; self.isTunnelOnly = false; self.client = nil; self.isWebSocket = false
     }
 
     public var url: String {
@@ -173,6 +196,7 @@ public struct RuleSet: Sendable, Codable, Equatable {
 public enum ProxyEvent: Sendable {
     case flowStarted(Flow)
     case flowUpdated(Flow)       // response headers/body, completion, failure — always full snapshot
+    case wsMessage(flowID: UUID, message: WSMessage)
     case hostSeen(host: String, port: Int, client: ClientKey?)   // traffic to a host we are NOT proxying
 }
 

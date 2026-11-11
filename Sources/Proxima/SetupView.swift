@@ -5,7 +5,6 @@ import ProximaCore
 
 struct SetupView: View {
     @Environment(AppModel.self) private var model
-    @State private var newBypass = ""
 
     var body: some View {
         @Bindable var model = model
@@ -17,7 +16,6 @@ struct SetupView: View {
                     simulatorCard
                     deviceCard
                 }
-                bypassCard
             }
             .padding(20)
             .frame(maxWidth: 980)
@@ -162,33 +160,7 @@ struct SetupView: View {
         }
     }
 
-    // MARK: SSL bypass
-
-    private var bypassCard: some View {
-        Card(title: "SSL Bypass", icon: "lock.open.fill") {
-            Text("Hosts that are tunnelled without decryption — use for apps with certificate pinning. Wildcards like *.apple.com work.")
-                .font(.callout).foregroundStyle(.secondary)
-            HStack {
-                TextField("host or *.domain.com", text: $newBypass).textFieldStyle(.roundedBorder)
-                    .onSubmit(addBypass)
-                Button("Add", action: addBypass).disabled(newBypass.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
-            if !model.rules.sslBypassHosts.isEmpty {
-                FlowTags(items: model.rules.sslBypassHosts) { host in
-                    model.updateRules { $0.sslBypassHosts.removeAll { $0 == host } }
-                }
-            }
-        }
-    }
-
     // MARK: Helpers
-
-    private func addBypass() {
-        let host = newBypass.trimmingCharacters(in: .whitespaces)
-        guard !host.isEmpty else { return }
-        model.updateRules { if !$0.sslBypassHosts.contains(host) { $0.sslBypassHosts.append(host) } }
-        newBypass = ""
-    }
 
     private func steps(_ items: [String]) -> some View {
         VStack(alignment: .leading, spacing: 8) {

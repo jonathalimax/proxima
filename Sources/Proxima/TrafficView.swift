@@ -46,6 +46,10 @@ struct TrafficView: View {
                             }
                         }
                         .listStyle(.plain)
+                        .onChange(of: model.jumpToLatestToken) { _, _ in
+                            frozen = nil
+                            withAnimation { reader.scrollTo("top-anchor", anchor: .top) }
+                        }
                         .overlay(alignment: .top) {
                             if hiddenNew > 0 {
                                 Button {
@@ -78,7 +82,7 @@ struct TrafficView: View {
         .onChange(of: model.sidebar) { _, _ in frozen = nil; atTop = true }
         .navigationTitle(title)
         .navigationSubtitle("\(all.count) requests")
-        .searchable(text: $model.searchText, placement: .toolbar, prompt: "Filter by URL, method or status")
+        .searchable(text: $model.searchText, placement: .toolbar, prompt: "Filter by URL, method or status  (\(Shortcuts.find.display))")
         .toolbar {
             ToolbarItemGroup {
                 Button {
@@ -88,7 +92,7 @@ struct TrafficView: View {
                           systemImage: model.isRecording ? "pause.fill" : "record.circle")
                         .foregroundStyle(model.isRecording ? Color.secondary : Color.red)
                 }
-                .help(model.isRecording ? "Pause recording" : "Resume recording")
+                .tip(model.isRecording ? "Pause recording" : "Resume recording", Shortcuts.pause)
 
                 Menu {
                     Picker("Show", selection: $model.quickFilter) {
@@ -101,14 +105,14 @@ struct TrafficView: View {
                     Label("Filter", systemImage: model.quickFilter == .all
                           ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                 }
-                .help("Filter and sort")
+                .help("Filter and sort  (\(Shortcuts.errorsOnly.display) errors only · \(Shortcuts.newestFirst.display) newest first)")
 
                 Button(role: .destructive) {
                     model.clear()
                 } label: {
                     Label("Clear", systemImage: "trash")
                 }
-                .help("Clear traffic (⌘K)")
+                .tip("Clear traffic", Shortcuts.clear)
             }
         }
     }
@@ -134,6 +138,7 @@ struct TrafficView: View {
                             .foregroundStyle(selected ? Color.white : Color.primary)
                         }
                         .buttonStyle(.plain)
+                        .tip("Show \(type.rawValue) requests", Shortcuts.typeFilter(ResourceType.allCases.firstIndex(of: type) ?? 0))
                     }
                 }
             }
@@ -223,6 +228,9 @@ struct FlowRow: View {
                 if flow.appliedDelay > 0 {
                     TagBadge(text: "Delayed", icon: "tortoise.fill", color: Theme.delayed)
                 }
+                if flow.isWebSocket {
+                    TagBadge(text: "WebSocket", icon: "arrow.left.arrow.right.circle.fill", color: .mint)
+                }
                 if flow.isTunnelOnly {
                     TagBadge(text: "Tunnel", icon: "arrow.left.arrow.right", color: .gray)
                 }
@@ -245,19 +253,31 @@ struct FlowContextMenu: View {
     let flow: Flow
 
     var body: some View {
-        Button("Copy URL") { copy(flow.url) }
-        Button("Copy cURL") { copy(flow.curlCommand) }
+        Button("Copy URL") { copy(flow.url) }.shortcut(Shortcuts.copyURL)
+        Button("Copy cURL") { copy(flow.curlCommand) }.shortcut(Shortcuts.copyCurl)
         Divider()
         Button {
             model.mapLocal(from: flow)
         } label: {
             Label("Map Local from this response", systemImage: "doc.on.doc")
         }
+        .shortcut(Shortcuts.mapLocalFromRequest)
         .disabled(flow.state != .completed)
         Button {
             model.delayHost(of: flow)
         } label: {
             Label("Delay \(flow.host)", systemImage: "tortoise")
+        }
+        .shortcut(Shortcuts.delayDomain)
+        Divider()
+        if model.domainMode(of: flow.host) == .tunnel {
+            Button { model.setDomainMode(flow.host, .inspect) } label: {
+                Label("Inspect \(flow.host) (decrypt)", systemImage: "lock.fill")
+            }
+        } else {
+            Button { model.setDomainMode(flow.host, .tunnel) } label: {
+                Label("Don’t decrypt \(flow.host) (SSL bypass)", systemImage: "lock.open")
+            }
         }
     }
 

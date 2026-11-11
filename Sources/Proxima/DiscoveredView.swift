@@ -48,6 +48,7 @@ struct DiscoveredView: View {
                     .padding(.vertical, 3)
                     .contextMenu {
                         Button("Proxy \(d.host)") { model.addProxiedHost(d.host) }
+                        Button("Proxy \(d.host) — tunnel only (SSL bypass)") { model.addProxiedHost(d.host, mode: .tunnel) }
                         if let wild = wildcard(d.host) {
                             Button("Proxy \(wild)") { model.addProxiedHost(wild) }
                         }
@@ -63,7 +64,7 @@ struct DiscoveredView: View {
         }
         .navigationTitle("Discovered")
         .navigationSubtitle("\(hosts.count) other domains")
-        .searchable(text: $search, placement: .toolbar, prompt: "Filter domains or apps")
+        .searchable(text: $search, placement: .toolbar, prompt: "Filter domains or apps  (\(Shortcuts.find.display))")
         .toolbar {
             ToolbarItem {
                 Button(role: .destructive) { model.discovered = [:] } label: { Label("Clear", systemImage: "trash") }
