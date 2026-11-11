@@ -60,7 +60,7 @@ struct BodyView: View {
                 }
                 .padding(.horizontal, 16).padding(.vertical, 6)
                 if mode == .pretty, let tree {
-                    JSONTreeView(root: tree, collapsed: $collapsed)
+                    JSONTreeView(root: tree, collapsed: $collapsed, token: identity.hashValue ^ data.count)
                 } else {
                 ScrollView(.vertical) {
                     Text(rendered)

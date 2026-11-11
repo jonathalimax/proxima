@@ -126,8 +126,10 @@ final class AppModel {
         stats.save()
         launchAtLogin = LaunchAtLogin.isEnabled
         startListening()
-        mcp = MCPServer(model: self)
-        mcp?.start()
+        if !DemoMode.isOn {
+            mcp = MCPServer(model: self)
+            mcp?.start()
+        }
         if ProcessInfo.processInfo.environment["PROXIMA_AUTOSTART"] != nil { Task { await self.startProxy() } }
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification,
                                                object: nil, queue: .main) { [weak self] _ in
@@ -214,6 +216,7 @@ final class AppModel {
     func autoStartOnce() async {
         guard !didAutoStart else { return }
         didAutoStart = true
+        if DemoMode.isOn { await DemoMode.run(model: self); return }
         await startProxy()
     }
 

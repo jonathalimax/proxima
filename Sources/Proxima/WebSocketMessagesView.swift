@@ -11,7 +11,10 @@ struct WebSocketMessagesView: View {
     @State private var dir: Dir = .all
     @State private var search = ""
     @State private var selected: UUID?
-    @State private var follow = true
+    /// True while the newest message is in view; the list only auto-scrolls then.
+    @State private var atBottom = true
+    /// Message count when the user scrolled away, to show how many arrived since.
+    @State private var seenCount = 0
 
     private static let clock: DateFormatter = {
         let f = DateFormatter(); f.dateFormat = "HH:mm:ss.SSS"; return f
@@ -37,8 +40,6 @@ struct WebSocketMessagesView: View {
                 .frame(maxWidth: 240)
                 Spacer()
                 Text("\(msgs.count) of \(all.count) messages").font(.caption).foregroundStyle(.secondary)
-                Toggle("Follow", isOn: $follow).toggleStyle(.switch).controlSize(.mini)
-                    .help("Keep the newest message in view")
                 Button { model.wsMessages[flow.id] = nil; selected = nil } label: { Image(systemName: "trash") }
                     .buttonStyle(.borderless).help("Clear messages")
             }
@@ -55,13 +56,35 @@ struct WebSocketMessagesView: View {
             } else {
                 HSplitView {
                     ScrollViewReader { reader in
-                        List(msgs, selection: $selected) { m in
-                            row(m).id(m.id)
+                        List(selection: $selected) {
+                            ForEach(msgs) { m in row(m).id(m.id) }
+                            Color.clear.frame(height: 1)
+                                .id("bottom-anchor")
+                                .listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+                                .onAppear { atBottom = true; seenCount = all.count }
+                                .onDisappear { atBottom = false; seenCount = all.count }
                         }
                         .listStyle(.plain)
                         .onChange(of: all.count) { _, _ in
-                            if follow, let last = msgs.last { reader.scrollTo(last.id, anchor: .bottom) }
+                            // Follow the newest message only while the user is at the bottom and not inspecting one.
+                            if atBottom, selected == nil { reader.scrollTo("bottom-anchor", anchor: .bottom) }
                         }
+                        .overlay(alignment: .bottom) {
+                            let fresh = max(0, all.count - seenCount)
+                            if !atBottom || (selected != nil && fresh > 0) {
+                                Button {
+                                    selected = nil; seenCount = all.count
+                                    withAnimation { reader.scrollTo("bottom-anchor", anchor: .bottom) }
+                                } label: {
+                                    Label(fresh > 0 ? "\(fresh) new — jump to latest" : "Jump to latest", systemImage: "arrow.down")
+                                        .font(.callout.weight(.medium))
+                                        .padding(.horizontal, 12).padding(.vertical, 6)
+                                        .background(.regularMaterial, in: Capsule())
+                                }
+                                .buttonStyle(.plain).padding(.bottom, 8)
+                            }
+                        }
+                        .onChange(of: selected) { _, new in if new != nil { seenCount = all.count } }
                     }
                     .frame(minWidth: 380, idealWidth: 520)
                     payload(all.first { $0.id == selected })

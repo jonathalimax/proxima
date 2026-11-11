@@ -31,7 +31,15 @@ struct ProximaApp: App {
     @CommandsBuilder
     private var commands: some Commands {
         CommandGroup(replacing: .textEditing) {
-            Button("Filter / Find") { model.focusSearch() }.shortcut(Shortcuts.find)
+            Button("Filter / Find") {
+                // Inside a JSON view or editor, ⌘F searches that text; everywhere else it focuses the screen's filter.
+                if let text = NSApp.keyWindow?.firstResponder as? NSTextView, text.usesFindBar {
+                    let item = NSMenuItem(); item.tag = NSTextFinder.Action.showFindInterface.rawValue
+                    text.performTextFinderAction(item)
+                } else {
+                    model.focusSearch()
+                }
+            }.shortcut(Shortcuts.find)
         }
 
         CommandMenu("Go") {

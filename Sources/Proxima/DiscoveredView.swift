@@ -6,9 +6,16 @@ import ProximaCore
 struct DiscoveredView: View {
     @Environment(AppModel.self) private var model
     @State private var search = ""
+    /// Row order captured when the user scrolls away from the top, so rows don't move under the cursor.
+    @State private var frozenOrder: [String]?
 
     var body: some View {
-        let hosts = model.discoveredHosts(matching: search)
+        let live = model.discoveredHosts(matching: search)
+        let hosts: [DiscoveredHost] = frozenOrder.map { order in
+            let byHost = Dictionary(live.map { ($0.host, $0) }, uniquingKeysWith: { a, _ in a })
+            return order.compactMap { byHost[$0] }
+        } ?? live
+        let hiddenNew = live.count - hosts.count
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: "eye").foregroundStyle(.secondary)
@@ -28,7 +35,14 @@ struct DiscoveredView: View {
                          : "Start the proxy first.")
                 }
             } else {
-                List(hosts) { d in
+                ScrollViewReader { reader in
+                List {
+                    Color.clear.frame(height: 1)
+                        .id("top-anchor")
+                        .listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+                        .onAppear { frozenOrder = nil }
+                        .onDisappear { frozenOrder = live.map(\.host) }
+                    ForEach(hosts) { d in
                     HStack(spacing: 12) {
                         Image(systemName: "globe").foregroundStyle(.teal)
                         VStack(alignment: .leading, spacing: 2) {
@@ -58,10 +72,27 @@ struct DiscoveredView: View {
                             NSPasteboard.general.setString(d.host, forType: .string)
                         }
                     }
+                    }
                 }
                 .listStyle(.plain)
+                .overlay(alignment: .top) {
+                    if hiddenNew > 0 {
+                        Button {
+                            frozenOrder = nil
+                            withAnimation { reader.scrollTo("top-anchor", anchor: .top) }
+                        } label: {
+                            Label("\(hiddenNew) new — jump to latest", systemImage: "arrow.up")
+                                .font(.callout.weight(.medium))
+                                .padding(.horizontal, 12).padding(.vertical, 6)
+                                .background(.regularMaterial, in: Capsule())
+                        }
+                        .buttonStyle(.plain).padding(.top, 8)
+                    }
+                }
+                }
             }
         }
+        .onChange(of: search) { _, _ in frozenOrder = nil }
         .navigationTitle("Discovered")
         .navigationSubtitle("\(hosts.count) other domains")
         .searchable(text: $search, placement: .toolbar, prompt: "Filter domains or apps  (\(Shortcuts.find.display))")

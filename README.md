@@ -3,9 +3,9 @@
 A native macOS HTTP(S) debugging proxy in the spirit of Proxyman — built for testing apps on iOS simulators,
 physical devices and the Mac itself. Swift, SwiftUI, SwiftNIO.
 
-![Proxima in 48 seconds](docs/media/proxima-promo.gif)
+![Proxima in 20 seconds](docs/media/proxima-promo.gif)
 
-▶︎ **[Watch with sound](docs/media/proxima-promo.mp4)** (48 s, voice-over and music). Free, native and local: it only touches the apps, sites and domains you choose.
+▶︎ **[Watch with sound](docs/media/proxima-promo.mp4)** (20 s, voice-over and spatial music, best with headphones). Free, native and local: it only touches the apps, sites and domains you choose.
 
 ## Features
 
@@ -63,6 +63,9 @@ HTTP/1.1 only · Map Local and delay don't apply to WebSockets (compression is t
 
 ## Promo video
 
-The motion at the top is generated from code: `bash scripts/promo/build.sh` (needs ffmpeg, Node 20+, Google Chrome and
-the macOS `say` voice "Daniel"). Edit the script lines in `scripts/promo/make_audio.py` and the scenes in
-`scripts/promo/promo.html` (open it with `?preview` to watch it live in a browser).
+The motion at the top is generated from code: `bash scripts/promo/build.sh` (needs `build/Proxima.app`, ffmpeg, Node 20+,
+Google Chrome and Python 3.12). It launches the app in demo mode (`PROXIMA_DEMO_SHOTS=<dir>`: made-up traffic and rules,
+your real rules are not touched) to capture the screens, and narrates with Kokoro, a neural voice that runs locally
+(the script downloads about 340 MB of model files into `build/promo/models` the first time). The phrases, the highlighted
+words and the screen behind each one live in `BEATS` in `scripts/promo/make_audio.py`; the look is in
+`scripts/promo/promo.html`. Try another narrator with `KOKORO_VOICE=am_fenrir bash scripts/promo/build.sh`.

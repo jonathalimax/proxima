@@ -13,6 +13,7 @@ struct JSONEditor: NSViewRepresentable {
         scroll.hasVerticalScroller = true
         let tv = scroll.documentView as! NSTextView
         tv.isRichText = false
+        tv.usesFindBar = true; tv.isIncrementalSearchingEnabled = true
         tv.allowsUndo = true
         tv.isAutomaticQuoteSubstitutionEnabled = false
         tv.isAutomaticDashSubstitutionEnabled = false
