@@ -29,19 +29,42 @@ struct SetupView: View {
 
     // MARK: MCP
 
+    private enum MCPClient: String, CaseIterable { case claudeCode = "Claude Code", codex = "Codex", manual = "Manual" }
+    @State private var mcpClient: MCPClient = .claudeCode
+
+    /// The stdio bridge that ships next to the app binary (Proxima.app/Contents/MacOS/proxima-mcp).
+    private var mcpBridgePath: String {
+        (Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("proxima-mcp").path)
+            ?? "/Applications/Proxima.app/Contents/MacOS/proxima-mcp"
+    }
+
     private var mcpCard: some View {
+        let path = mcpBridgePath
         let url = "http://127.0.0.1:\(MCPServer.port)/mcp"
-        let cmd = "claude mcp add --transport http proxima \(url)"
-        let json = "{\n  \"mcpServers\": {\n    \"proxima\": { \"type\": \"http\", \"url\": \"\(url)\" }\n  }\n}"
         return Card(title: "Connect an AI agent (MCP)", icon: "sparkles") {
-            Text("Proxima runs an MCP server while the app is open, so Claude Code or any MCP client can read traffic, add Map Local / delay rules and manage domains. Local only (127.0.0.1): works with Claude Code and Claude Desktop, but not claude.ai web connectors, which connect from Anthropic's servers.")
+            Text("Let an AI agent read traffic, add Map Local / delay rules and manage domains. The agent launches a small helper inside Proxima.app, which opens Proxima if it isn't running. Everything stays on this Mac.")
                 .font(.callout).foregroundStyle(.secondary)
-            mcpRow("Endpoint", url)
-            mcpRow("Claude Code", cmd)
-            DisclosureGroup("Other clients (JSON config)") {
-                mcpRow("mcp.json", json)
+            Picker("Client", selection: $mcpClient) {
+                ForEach(MCPClient.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
-            .font(.callout)
+            .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 360)
+            switch mcpClient {
+            case .claudeCode:
+                mcpRow("Run in a terminal", "claude mcp add proxima --transport stdio -- \"\(path)\"")
+            case .codex:
+                mcpRow("Run in a terminal", "codex mcp add proxima -- \"\(path)\"")
+                mcpRow("Or add to ~/.codex/config.toml", "[mcp_servers.proxima]\ncommand = \"\(path)\"")
+            case .manual:
+                mcpRow("JSON config (Claude Desktop, Cursor, other clients)",
+                       "{\n  \"mcpServers\": {\n    \"proxima\": { \"command\": \"\(path)\" }\n  }\n}")
+                mcpRow("HTTP endpoint (only while Proxima is open)", url)
+            }
+            if !FileManager.default.isExecutableFile(atPath: path) {
+                Label("The helper is missing from this build. Rebuild with scripts/build-app.sh.", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.orange)
+            }
+            Text("If you move Proxima.app, add the server again: the path changes.")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 

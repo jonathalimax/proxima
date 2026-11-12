@@ -43,11 +43,21 @@ Physical device: join the same Wi-Fi, set the device's HTTP proxy to your Mac's 
 
 If the app is force-quit while the system proxy is on, run `scripts/proxy-off.sh` to turn it off.
 
-## MCP (Claude Code)
+## MCP (Claude Code, Codex, any client)
+
+The app bundle ships a stdio helper, `Proxima.app/Contents/MacOS/proxima-mcp`. The client launches it; it opens Proxima
+if needed. Setup shows the commands with the real path for your install.
 
 ```bash
-claude mcp add --transport http proxima http://127.0.0.1:8898/mcp
+claude mcp add proxima --transport stdio -- "/Applications/Proxima.app/Contents/MacOS/proxima-mcp"
 ```
+
+```bash
+codex mcp add proxima -- "/Applications/Proxima.app/Contents/MacOS/proxima-mcp"
+```
+
+Other clients: `{ "mcpServers": { "proxima": { "command": "/Applications/Proxima.app/Contents/MacOS/proxima-mcp" } } }`.
+The HTTP endpoint `http://127.0.0.1:8898/mcp` still works while the app is open.
 
 Tools: `proxy_status`, `list_flows`, `get_flow`, `list_discovered_hosts`, `list_rules`, `add_map_local`, `add_delay`,
 `set_rule_enabled`, `delete_rule`, `set_throttle`, `add_proxied_host`, `remove_proxied_host`, `clear_traffic`,

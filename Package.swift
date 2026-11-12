@@ -32,5 +32,11 @@ let package = Package(
             dependencies: ["ProximaCore"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
+        // stdio ↔ HTTP bridge shipped inside the app bundle as Contents/MacOS/proxima-mcp
+        .executableTarget(
+            name: "proxima-mcp",
+            path: "Sources/ProximaMCP",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
     ]
 )

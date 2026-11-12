@@ -15,6 +15,7 @@ echo "▶︎ Assembling bundle…"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Proxima"
+cp "$(dirname "$BIN")/proxima-mcp" "$APP/Contents/MacOS/proxima-mcp"   # stdio MCP bridge for AI clients
 
 echo "▶︎ Generating icon…"
 TMP="$(mktemp -d)"
