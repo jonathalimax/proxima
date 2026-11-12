@@ -109,6 +109,24 @@ public struct RequestMatcher: Hashable, Sendable, Codable {
     }
 }
 
+public extension RequestMatcher {
+    /// "GET feed" — the method plus only the last path segment (wildcards and trailing slashes dropped).
+    var defaultRuleName: String {
+        let last = path.split(separator: "/").last.map { String($0).replacingOccurrences(of: "*", with: "") } ?? ""
+        let tail = last.isEmpty ? (host.isEmpty ? "any" : host) : last
+        return "\(method ?? "ANY") \(tail)"
+    }
+}
+
+public extension MapLocalRule {
+    /// Name followed by the mock reason when one is set.
+    var title: String {
+        let n = name.trimmingCharacters(in: .whitespaces).isEmpty ? matcher.defaultRuleName : name
+        guard let r = reason?.trimmingCharacters(in: .whitespaces), !r.isEmpty else { return n }
+        return "\(n) · \(r)"
+    }
+}
+
 public struct MapLocalRule: Identifiable, Hashable, Sendable, Codable {
     public enum Source: Hashable, Sendable, Codable {
         case file(path: String)
@@ -126,6 +144,8 @@ public struct MapLocalRule: Identifiable, Hashable, Sendable, Codable {
     /// Remembered content of the source type that is not currently selected (so Inline ⇄ File doesn't lose work).
     public var stashedInline: String?
     public var stashedFile: String?
+    /// Optional note on why the response is mocked, appended to the name ("GET me · Pro plan").
+    public var reason: String?
     public init(id: UUID = UUID(), name: String = "New Map Local", isEnabled: Bool = true,
                 matcher: RequestMatcher = RequestMatcher(), source: Source = .inline(text: "{\n  \n}"),
                 statusCode: Int = 200, contentType: String? = nil, extraHeaders: [HTTPHeader] = [],

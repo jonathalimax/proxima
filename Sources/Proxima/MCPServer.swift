@@ -155,7 +155,7 @@ final class MCPServer {
         tool("add_map_local", "Answer matching requests with a local response instead of the real server. Provide `body` (inline, e.g. JSON) or `file` (path). The host is added to Proxied Domains automatically.",
              ["host": s, "path": ["type": "string", "description": "path prefix, or with * wildcard"], "method": s,
               "query_contains": s, "status": ["type": "integer"], "body": s, "file": s, "content_type": s,
-              "delay_seconds": n, "name": s], required: ["host"]),
+              "delay_seconds": n, "name": s, "reason": s], required: ["host"]),
         tool("add_delay", "Delay responses for matching requests (seconds, optional +/- jitter).",
              ["host": s, "app": ["type": "string", "description": "client app name, e.g. Rosie or Safari (optional)"], "path": s, "method": s, "seconds": n, "jitter": n, "name": s], required: ["seconds"]),
         tool("set_rule_enabled", "Enable or disable a Map Local or delay rule by id.",
@@ -254,9 +254,10 @@ final class MCPServer {
             let matcher = RequestMatcher(host: host, path: a["path"] as? String ?? "",
                                          method: (a["method"] as? String).flatMap { $0.isEmpty ? nil : $0.uppercased() },
                                          queryContains: a["query_contains"] as? String)
-            let rule = MapLocalRule(name: a["name"] as? String ?? "MCP \(host)\(matcher.path)", matcher: matcher, source: source,
+            var rule = MapLocalRule(name: a["name"] as? String ?? matcher.defaultRuleName, matcher: matcher, source: source,
                                     statusCode: a["status"] as? Int ?? 200, contentType: a["content_type"] as? String,
                                     delay: (a["delay_seconds"] as? Double) ?? 0)
+            rule.reason = (a["reason"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             ensureProxied(host)
             model.addMapRule(rule)
             return "Added Map Local rule \(rule.id.uuidString) for \(matcherText(matcher))."

@@ -127,6 +127,12 @@ func matcherSummary(_ m: RequestMatcher) -> String {
     return (m.app.map { "[\($0)] " } ?? "") + (m.method.map { "\($0) " } ?? "") + host + m.path
 }
 
+/// Row subtitle under a domain › path group: the host and path are already in the headers.
+func mapRuleSubtitle(_ m: RequestMatcher) -> String {
+    let parts = [m.app.map { "[\($0)]" }, m.method, m.queryContains.map { "?…\($0)" }].compactMap { $0 }
+    return parts.isEmpty ? "Any request" : parts.joined(separator: " ")
+}
+
 /// Rules are grouped by the app they target, else by domain.
 func ruleGroupKey(_ m: RequestMatcher) -> String {
     if let a = m.app?.trimmingCharacters(in: .whitespaces), !a.isEmpty { return "App · \(a)" }
@@ -142,6 +148,23 @@ func groupRules<R>(_ rules: [R], _ matcher: (R) -> RequestMatcher) -> [(key: Str
         map[k, default: []].append(r)
     }
     return order.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }.map { ($0, map[$0] ?? []) }
+}
+
+/// Domain first, then path within each domain. Rules that match the same host and path share a group.
+func groupRulesByDomainAndPath<R>(_ rules: [R], _ matcher: (R) -> RequestMatcher)
+    -> [(host: String, paths: [(path: String, rules: [R])])] {
+    var hosts: [String: [String: [R]]] = [:]
+    for r in rules {
+        let m = matcher(r)
+        let h = m.host.trimmingCharacters(in: .whitespaces)
+        let p = m.path.trimmingCharacters(in: .whitespaces)
+        hosts[h.isEmpty ? "Any host" : h, default: [:]][p.isEmpty ? "Any path" : p, default: []].append(r)
+    }
+    func ordered(_ a: String, _ b: String) -> Bool { a.localizedCaseInsensitiveCompare(b) == .orderedAscending }
+    return hosts.keys.sorted(by: ordered).map { h in
+        let byPath = hosts[h] ?? [:]
+        return (h, byPath.keys.sorted(by: ordered).map { ($0, byPath[$0] ?? []) })
+    }
 }
 
 struct RuleGroupLabel: View {
@@ -166,16 +189,24 @@ struct MapLocalView: View {
         RuleSplit {
             VStack(spacing: 0) {
                 List(selection: $model.selectedMapRuleID) {
-                    ForEach(groupRules(model.filteredMapRules, \.matcher), id: \.key) { group in
-                        Section(isExpanded: model.sectionExpanded("ml:" + group.key)) {
-                            ForEach(group.rules) { rule in
-                                RuleRow(name: rule.name, subtitle: matcherSummary(rule.matcher),
-                                        icon: "doc.on.doc.fill", color: Theme.local,
-                                        isOn: model.mapRuleBinding(rule.id).isEnabled)
-                                    .tag(rule.id)
-                                    .contextMenu { Button("Delete", role: .destructive) { model.deleteMapRule(rule.id) } }
+                    ForEach(groupRulesByDomainAndPath(model.filteredMapRules, \.matcher), id: \.host) { domain in
+                        Section(isExpanded: model.sectionExpanded("ml:" + domain.host)) {
+                            ForEach(domain.paths, id: \.path) { group in
+                                DisclosureGroup(isExpanded: model.sectionExpanded("ml:\(domain.host)|\(group.path)")) {
+                                    ForEach(group.rules) { rule in
+                                        RuleRow(name: rule.title, subtitle: mapRuleSubtitle(rule.matcher),
+                                                icon: "doc.on.doc.fill", color: Theme.local,
+                                                isOn: model.mapRuleBinding(rule.id).isEnabled)
+                                            .tag(rule.id)
+                                            .contextMenu { Button("Delete", role: .destructive) { model.deleteMapRule(rule.id) } }
+                                    }
+                                } label: {
+                                    RuleGroupLabel(title: group.path, count: group.rules.count)
+                                }
                             }
-                        } header: { RuleGroupLabel(title: group.key, count: group.rules.count) }
+                        } header: {
+                            RuleGroupLabel(title: domain.host, count: domain.paths.reduce(0) { $0 + $1.rules.count })
+                        }
                     }
                 }
                 .listStyle(.sidebar)
@@ -240,14 +271,28 @@ struct MapLocalEditor: View {
     private var contentType: Binding<String> {
         Binding(get: { rule.contentType ?? "" }, set: { rule.contentType = $0.isEmpty ? nil : $0 })
     }
+    private var reason: Binding<String> {
+        Binding(get: { rule.reason ?? "" }, set: { rule.reason = $0.isEmpty ? nil : $0 })
+    }
+    /// While the name is still the generated one, it follows edits to the method and path.
+    private var matcherBinding: Binding<RequestMatcher> {
+        Binding(get: { rule.matcher },
+                set: { new in
+                    var r = rule
+                    if r.name == r.matcher.defaultRuleName || r.name.isEmpty { r.name = new.defaultRuleName }
+                    r.matcher = new
+                    rule = r
+                })
+    }
 
     var body: some View {
         Form {
             Section("Rule") {
-                TextField("Name", text: $rule.name)
+                TextField("Name", text: $rule.name, prompt: Text(rule.matcher.defaultRuleName))
+                TextField("Mock reason", text: reason, prompt: Text("Optional — e.g. Pro plan user, expired token"))
                 Toggle("Enabled", isOn: $rule.isEnabled)
             }
-            MatcherSection(matcher: $rule.matcher)
+            MatcherSection(matcher: matcherBinding)
             Section("Response") {
                 Picker("Source", selection: kind) {
                     Text("Inline").tag(Kind.inline)

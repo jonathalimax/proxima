@@ -309,7 +309,7 @@ final class AppModel {
 
     var filteredMapRules: [MapLocalRule] {
         let q = ruleSearch.trimmingCharacters(in: .whitespaces).lowercased()
-        return q.isEmpty ? rules.mapLocal : rules.mapLocal.filter { ($0.name + " " + matcherSummary($0.matcher)).lowercased().contains(q) }
+        return q.isEmpty ? rules.mapLocal : rules.mapLocal.filter { ($0.title + " " + matcherSummary($0.matcher)).lowercased().contains(q) }
     }
     var filteredDelayRules: [DelayRule] {
         let q = ruleSearch.trimmingCharacters(in: .whitespaces).lowercased()
@@ -538,11 +538,12 @@ final class AppModel {
     /// Creates a Map Local rule from a captured response and jumps to the editor.
     func mapLocal(from flow: Flow) {
         var rule = MapLocalRule(
-            name: "\(flow.method) \(flow.host)\(flow.path)",
+            name: "",
             matcher: RequestMatcher(scheme: flow.scheme, host: flow.host, port: nil, path: flow.path,
                                     method: flow.method),
             statusCode: flow.statusCode ?? 200,
             contentType: flow.contentType)
+        rule.name = rule.matcher.defaultRuleName
         let body = flow.responseBody
         if let text = String(data: body, encoding: .utf8) {
             rule.source = .inline(text: Self.prettyIfJSON(text, body))
