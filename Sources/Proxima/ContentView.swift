@@ -26,6 +26,9 @@ struct ContentView: View {
                 ProxyToggleButton()
             }
         }
+        .sheet(item: Binding(get: { model.replayDraft }, set: { model.replayDraft = $0 })) { draft in
+            ReplayEditorView(draft: draft)
+        }
         .alert("Proxima", isPresented: Binding(
             get: { model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } })

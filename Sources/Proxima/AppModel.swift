@@ -106,6 +106,8 @@ final class AppModel {
     // Navigation / selection
     var sidebar: SidebarItem? = .all
     var selectedFlowID: UUID?
+    /// Set to open the Edit & Retry sheet.
+    var replayDraft: ReplayDraft?
     var selectedMapRuleID: UUID?
     var selectedDelayRuleID: UUID?
 
@@ -230,7 +232,32 @@ final class AppModel {
         if c <= 1 { domainCounts[host] = nil } else { domainCounts[host] = c - 1 }
     }
 
+    /// What the Clear button removes: the selected domain / app, or everything on All Traffic and other pages.
+    var clearScopeTitle: String {
+        switch sidebar {
+        case .domain(let h): return "Clear \(h)"
+        case .app(let k): return "Clear \(k.app)"
+        default: return "Clear all traffic"
+        }
+    }
+
+    /// Clears only the selected domain or app. Use All Traffic to clear everything.
     func clear() {
+        var match: ((Flow) -> Bool)?
+        if case .domain(let h) = sidebar { match = { $0.host == h } }
+        if case .app(let k) = sidebar { match = { $0.client == k } }
+        guard let match else { return clearAll() }
+        for id in order {
+            guard let f = flows[id], match(f) else { continue }
+            flows[id] = nil; wsMessages[id] = nil
+            decrement(f.host); decrement(app: f.client)
+        }
+        order.removeAll { flows[$0] == nil }
+        if let sel = selectedFlowID, flows[sel] == nil { selectedFlowID = nil }
+        sidebar = .all   // the emptied domain/app row disappears from the sidebar
+    }
+
+    func clearAll() {
         flows = [:]
         order = []
         domainCounts = [:]

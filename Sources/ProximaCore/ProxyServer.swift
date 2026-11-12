@@ -51,6 +51,9 @@ final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
 }
 
 public final class ProxyServer: @unchecked Sendable {
+    /// Header the app adds to Retry / Edit & Retry requests. The proxy lists them under "Replay" and strips it.
+    public static let replayHeader = "X-Proxima-Replay"
+
     public let events: AsyncStream<ProxyEvent>
     private let continuation: AsyncStream<ProxyEvent>.Continuation
     private let ruleStore: RuleStore

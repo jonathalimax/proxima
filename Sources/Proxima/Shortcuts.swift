@@ -31,6 +31,8 @@ enum Shortcuts {
     static let newestFirst = AppShortcut("n", [.command, .shift])
     static let errorsOnly = AppShortcut("e", [.command, .shift])
     static func typeFilter(_ i: Int) -> AppShortcut { AppShortcut(i < 9 ? Character("\(i + 1)") : "0", [.command, .option]) }
+    static let retry = AppShortcut("r")
+    static let editRetry = AppShortcut("r", [.command, .option])
     static let copyURL = AppShortcut("c", [.command, .option])
     static let copyCurl = AppShortcut("c", [.command, .option, .shift])
     static let mapLocalFromRequest = AppShortcut("m", [.command, .shift])
@@ -59,6 +61,7 @@ enum Shortcuts {
             (clear.display, "Clear traffic"), (pause.display, "Pause / resume recording"), (jumpToLatest.display, "Jump to latest request"),
             (newestFirst.display, "Newest first on/off"), (errorsOnly.display, "Errors only on/off"),
             ("\(typeFilter(0).display) … 0", "Type filter: All, API, HTML, JS, CSS, Images, Fonts, Media, WS, Other"),
+            (retry.display, "Retry the selected request"), (editRetry.display, "Edit & Retry the selected request"),
             (copyURL.display, "Copy URL of the selected request"), (copyCurl.display, "Copy cURL of the selected request"),
             (mapLocalFromRequest.display, "Map Local from the selected request"), (delayDomain.display, "Delay the selected request’s domain"),
         ]),

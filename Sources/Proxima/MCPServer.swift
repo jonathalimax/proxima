@@ -232,7 +232,7 @@ final class MCPServer {
                 return d
             }])
         case "clear_traffic":
-            model.clear(); return "Cleared."
+            model.clearAll(); return "Cleared."
         case "list_rules":
             let r = model.rules
             return json([

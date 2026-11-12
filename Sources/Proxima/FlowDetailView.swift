@@ -18,6 +18,7 @@ extension Flow {
 }
 
 struct FlowDetailView: View {
+    @Environment(AppModel.self) private var model
     let flow: Flow
     @State private var tab: Tab = .response
     @State private var part: Part = .body
@@ -64,6 +65,12 @@ struct FlowDetailView: View {
             }
             if flow.appliedDelay > 0 {
                 TagBadge(text: "+\(Fmt.duration(flow.appliedDelay))", icon: "tortoise.fill", color: Theme.delayed)
+            }
+            if flow.canRetry {
+                Button { model.retry(flow) } label: { Label("Retry", systemImage: "arrow.clockwise") }
+                    .buttonStyle(.bordered).controlSize(.small).tip("Send this request again", Shortcuts.retry)
+                Button { model.beginEditAndRetry(flow) } label: { Label("Edit & Retry", systemImage: "square.and.pencil") }
+                    .buttonStyle(.bordered).controlSize(.small).tip("Change the request, then send it", Shortcuts.editRetry)
             }
             Button { copy(flow.url) } label: { Image(systemName: "link") }
                 .buttonStyle(.borderless).help("Copy URL")

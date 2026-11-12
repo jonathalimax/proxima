@@ -54,7 +54,7 @@ struct ProximaApp: App {
         }
 
         CommandMenu("Traffic") {
-            Button("Clear Traffic") { model.clear() }.shortcut(Shortcuts.clear)
+            Button(model.clearScopeTitle) { model.clear() }.shortcut(Shortcuts.clear)
             Button(model.isRecording ? "Pause Recording" : "Resume Recording") { model.isRecording.toggle() }
                 .shortcut(Shortcuts.pause)
             Button("Jump to Latest") { model.jumpToLatestToken += 1 }.shortcut(Shortcuts.jumpToLatest)
@@ -69,6 +69,11 @@ struct ProximaApp: App {
                         .shortcut(Shortcuts.typeFilter(i))
                 }
             }
+            Divider()
+            Button("Retry Request") { if let f = model.selectedFlow { model.retry(f) } }
+                .shortcut(Shortcuts.retry).disabled(model.selectedFlow?.canRetry != true)
+            Button("Edit & Retry…") { if let f = model.selectedFlow { model.beginEditAndRetry(f) } }
+                .shortcut(Shortcuts.editRetry).disabled(model.selectedFlow?.canRetry != true)
             Divider()
             Button("Copy URL") { if let f = model.selectedFlow { model.copyToPasteboard(f.url) } }
                 .shortcut(Shortcuts.copyURL).disabled(model.selectedFlow == nil)

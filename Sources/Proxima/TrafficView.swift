@@ -112,7 +112,7 @@ struct TrafficView: View {
                 } label: {
                     Label("Clear", systemImage: "trash")
                 }
-                .tip("Clear traffic", Shortcuts.clear)
+                .tip(model.clearScopeTitle, Shortcuts.clear)
             }
         }
     }
@@ -253,6 +253,12 @@ struct FlowContextMenu: View {
     let flow: Flow
 
     var body: some View {
+        if flow.canRetry {
+            Button { model.retry(flow) } label: { Label("Retry", systemImage: "arrow.clockwise") }.shortcut(Shortcuts.retry)
+            Button { model.beginEditAndRetry(flow) } label: { Label("Edit & Retry…", systemImage: "square.and.pencil") }
+                .shortcut(Shortcuts.editRetry)
+            Divider()
+        }
         Button("Copy URL") { copy(flow.url) }.shortcut(Shortcuts.copyURL)
         Button("Copy cURL") { copy(flow.curlCommand) }.shortcut(Shortcuts.copyCurl)
         Divider()

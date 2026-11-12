@@ -11,6 +11,8 @@ struct BodyView: View {
     @State private var rendered = AttributedString()
     @State private var note: String?
     @State private var tree: JSONNode?
+    /// Bumped every time `tree` is replaced, so the text view redraws exactly when its document changes.
+    @State private var treeVersion = 0
     @State private var collapsed: Set<String> = []
 
     private struct Key: Hashable { let identity: String; let count: Int; let mode: Mode }
@@ -60,7 +62,7 @@ struct BodyView: View {
                 }
                 .padding(.horizontal, 16).padding(.vertical, 6)
                 if mode == .pretty, let tree {
-                    JSONTreeView(root: tree, collapsed: $collapsed, token: identity.hashValue ^ data.count)
+                    JSONTreeView(root: tree, collapsed: $collapsed, token: treeVersion)
                 } else {
                 ScrollView(.vertical) {
                     Text(rendered)
@@ -94,6 +96,7 @@ struct BodyView: View {
             }
             if data.count <= limit, data.count <= 2_000_000, var parser = Optional(JSONTreeParser(data)), let node = parser.parse() {
                 tree = node
+                treeVersion += 1
                 collapsed = []
                 return
             }

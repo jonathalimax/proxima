@@ -7,6 +7,9 @@ private let hopByHop: Set<String> = ["connection", "proxy-connection", "keep-ali
                                       "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade"]
 
 extension ProxyCore {
+    /// Lower-case name of the header Proxima's own Retry adds so the proxy can tell replays apart.
+    static let replayHeader = ProxyServer.replayHeader.lowercased()
+
     /// Handles one request end to end. Returns whether the connection stays open.
     func process(_ req: ProxiedRequest, channel: Channel, tunnel: (host: String, port: Int)?) async -> Bool {
         let head = req.head
@@ -41,15 +44,21 @@ extension ProxyCore {
         }
 
         // 2. Create + announce the flow.
+        // Requests re-sent from Proxima's own Retry / Edit & Retry carry a marker header: list them under "Replay"
+        // instead of guessing an app, and never forward or record the marker itself.
+        let isReplay = head.headers.contains(name: Self.replayHeader)
         var flow = Flow(method: head.method.rawValue, scheme: scheme, host: host, port: port, path: path, query: query,
-                        requestHeaders: head.headers.map { HTTPHeader(name: $0.name, value: $0.value) },
+                        requestHeaders: head.headers.filter { $0.name.lowercased() != Self.replayHeader }
+                            .map { HTTPHeader(name: $0.name, value: $0.value) },
                         requestBody: req.body.prefix(maxStoredBody).asData)
         let recorded = isIncluded(host)
         let isUpgrade = (head.headers.first(name: "Upgrade") ?? "").lowercased() == "websocket"
         flow.isWebSocket = isUpgrade
         var clientApp: String?
         if recorded {
-            let key = await clients.resolve(remote: channel.remoteAddress, userAgent: head.headers.first(name: "User-Agent"))
+            let key = isReplay
+                ? ClientKey(kind: .mac, device: "This Mac", app: "Replay")
+                : await clients.resolve(remote: channel.remoteAddress, userAgent: head.headers.first(name: "User-Agent"))
             flow.client = key; clientApp = key.app
             emit(.flowStarted(flow))
         } else {
@@ -110,7 +119,8 @@ extension ProxyCore {
                 ur.timeoutInterval = 45
                 for (name, value) in head.headers {
                     let l = name.lowercased()
-                    if hopByHop.contains(l) || l == "host" || l == "content-length" || l == "accept-encoding" { continue }
+                    if hopByHop.contains(l) || l == "host" || l == "content-length" || l == "accept-encoding"
+                        || l == Self.replayHeader { continue }
                     ur.addValue(value, forHTTPHeaderField: name)
                 }
                 if !req.body.isEmpty { ur.httpBody = req.body }
