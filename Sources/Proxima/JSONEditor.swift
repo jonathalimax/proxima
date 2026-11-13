@@ -3,7 +3,9 @@ import AppKit
 
 /// Editable, syntax-coloured JSON text view.
 struct JSONEditor: NSViewRepresentable {
+    enum Language { case json, headers }
     @Binding var text: String
+    var language: Language = .json
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -26,7 +28,7 @@ struct JSONEditor: NSViewRepresentable {
         tv.font = Self.font
         tv.delegate = context.coordinator
         tv.string = text
-        Self.highlight(tv)
+        Self.highlight(tv, language)
         return scroll
     }
 
@@ -34,7 +36,7 @@ struct JSONEditor: NSViewRepresentable {
         guard let tv = scroll.documentView as? NSTextView, tv.string != text else { return }
         let sel = tv.selectedRange()
         tv.string = text
-        Self.highlight(tv)
+        Self.highlight(tv, language)
         tv.setSelectedRange(NSRange(location: min(sel.location, (text as NSString).length), length: 0))
     }
 
@@ -44,7 +46,7 @@ struct JSONEditor: NSViewRepresentable {
         func textDidChange(_ n: Notification) {
             guard let tv = n.object as? NSTextView else { return }
             parent.text = tv.string
-            JSONEditor.highlight(tv)
+            JSONEditor.highlight(tv, parent.language)
         }
     }
 
@@ -63,12 +65,25 @@ struct JSONEditor: NSViewRepresentable {
         ]
     }()
 
-    static func highlight(_ tv: NSTextView) {
+    /// "Name: value" lines: names teal, the colon dim, values green.
+    private static let headerLine = try! NSRegularExpression(pattern: #"^([^:\n]+)(:)(.*)$"#, options: .anchorsMatchLines)
+
+    static func highlight(_ tv: NSTextView, _ language: Language = .json) {
         guard let storage = tv.textStorage else { return }
         let full = NSRange(location: 0, length: storage.length)
         storage.beginEditing()
         storage.addAttribute(.foregroundColor, value: NSColor.labelColor, range: full)
         storage.addAttribute(.font, value: font, range: full)
+        if language == .headers {
+            headerLine.enumerateMatches(in: storage.string, range: full) { m, _, _ in
+                guard let m else { return }
+                storage.addAttribute(.foregroundColor, value: NSColor.systemTeal, range: m.range(at: 1))
+                storage.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: m.range(at: 2))
+                storage.addAttribute(.foregroundColor, value: NSColor.systemGreen, range: m.range(at: 3))
+            }
+            storage.endEditing()
+            return
+        }
         for (regex, color) in rules {
             regex.enumerateMatches(in: storage.string, range: full) { m, _, _ in
                 if let r = m?.range { storage.addAttribute(.foregroundColor, value: color, range: r) }

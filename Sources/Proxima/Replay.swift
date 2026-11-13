@@ -161,6 +161,11 @@ struct ReplayEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @State var draft: ReplayDraft
     @State private var problem: String?
+    private enum BodyMode: String, CaseIterable, Identifiable { case tree = "Formatted", edit = "Edit"; var id: String { rawValue } }
+    @State private var mode: BodyMode = .edit
+    @State private var tree: JSONNode?
+    @State private var collapsed: Set<String> = []
+    @State private var treeVersion = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -171,11 +176,22 @@ struct ReplayEditorView: View {
             }
             .textFieldStyle(.roundedBorder).font(.system(.body, design: .monospaced))
 
-            editor("Headers", hint: "One per line: Name: value", text: $draft.headers, height: 150)
+            section("Headers", hint: "One per line: Name: value", copy: draft.headers) {
+                JSONEditor(text: $draft.headers, language: .headers).frame(height: 150).boxed()
+            }
             if draft.binaryBody != nil {
                 Text("The body isn't text, so it is sent unchanged.").font(.callout).foregroundStyle(.secondary)
             } else {
-                editor("Body", hint: nil, text: $draft.body, height: 200)
+                section("Body", hint: nil, copy: draft.body, accessory: { bodyAccessory }) {
+                    Group {
+                        if mode == .tree, let tree {
+                            JSONTreeView(root: tree, collapsed: $collapsed, token: treeVersion)
+                        } else {
+                            JSONEditor(text: $draft.body)
+                        }
+                    }
+                    .frame(height: 230).boxed()
+                }
             }
             if let problem { Label(problem, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(.orange) }
             HStack {
@@ -186,22 +202,58 @@ struct ReplayEditorView: View {
             }
         }
         .padding(20)
-        .frame(width: 640)
+        .frame(width: 720)
+        .onAppear {
+            if draft.binaryBody == nil, let n = parsedBody() { tree = n; mode = .tree }
+        }
     }
 
-    private func editor(_ title: String, hint: String?, text: Binding<String>, height: CGFloat) -> some View {
+    // MARK: pieces
+
+    private func section<Content: View, Accessory: View>(_ title: String, hint: String?, copy: String,
+                                                         @ViewBuilder accessory: () -> Accessory = { EmptyView() },
+                                                         @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 if let hint { Text(hint).font(.caption).foregroundStyle(.tertiary) }
+                Spacer()
+                accessory()
+                Button { model.copyToPasteboard(copy) } label: { Label("Copy", systemImage: "doc.on.doc") }
+                    .buttonStyle(.borderless).font(.caption).help("Copy all of \(title.lowercased())")
             }
-            TextEditor(text: text)
-                .font(.system(size: 12, design: .monospaced))
-                .autocorrectionDisabled()
-                .frame(height: height)
-                .scrollContentBackground(.hidden)
-                .padding(6)
-                .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
+            content()
+        }
+    }
+
+    @ViewBuilder private var bodyAccessory: some View {
+        Picker("", selection: Binding(get: { mode }, set: { switchMode($0) })) {
+            ForEach(BodyMode.allCases) { Text($0.rawValue).tag($0) }
+        }
+        .pickerStyle(.segmented).labelsHidden().frame(width: 150).controlSize(.small)
+        if mode == .tree, let tree {
+            Button("Collapse all") { collapsed = Set(JSONFlatten.containerPaths(tree)) }.buttonStyle(.borderless).font(.caption)
+            Button("Expand all") { collapsed = [] }.buttonStyle(.borderless).font(.caption)
+        } else if let problem = JSONTools.validate(draft.body), !draft.body.isEmpty {
+            Label(problem, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange).lineLimit(1)
+        } else if !draft.body.isEmpty {
+            Button("Format") { if let f = JSONTools.format(draft.body) { draft.body = f } }.buttonStyle(.borderless).font(.caption)
+        }
+    }
+
+    private func parsedBody() -> JSONNode? {
+        var parser = JSONTreeParser(Data(draft.body.utf8))
+        return parser.parse()
+    }
+
+    private func switchMode(_ new: BodyMode) {
+        problem = nil
+        if new == .tree {
+            guard let n = parsedBody() else { problem = "The body isn't valid JSON, so it can't be shown formatted."; return }
+            tree = n; treeVersion += 1; collapsed = []; mode = .tree
+        } else {
+            if let f = JSONTools.format(draft.body) { draft.body = f }   // pretty-print when you start editing
+            mode = .edit
         }
     }
 
@@ -210,5 +262,11 @@ struct ReplayEditorView: View {
         guard let request else { problem = message; return }
         dismiss()
         Task { await model.send(request) }
+    }
+}
+
+private extension View {
+    func boxed() -> some View {
+        padding(4).background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
     }
 }
