@@ -123,6 +123,9 @@ extension ProxyCore {
                         || l == Self.replayHeader { continue }
                     ur.addValue(value, forHTTPHeaderField: name)
                 }
+                // Don't reuse pooled upstream connections: reuse after a lost connection is the path
+                // that crashes CFNetwork's connection cache.
+                ur.setValue("close", forHTTPHeaderField: "Connection")
                 if !req.body.isEmpty { ur.httpBody = req.body }
                 let st = StreamingFetch()
                 let http = try await st.start(session: session, request: ur)

@@ -27,7 +27,9 @@ final class ProxyCore: @unchecked Sendable {
         cfg.urlCache = nil
         cfg.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         cfg.timeoutIntervalForRequest = 300
-        cfg.httpMaximumConnectionsPerHost = 64
+        // Kept low on purpose: with many pooled connections, CFNetwork asserts (SIGABRT in
+        // Tube::initialize) when a lost connection is replaced for a queued request.
+        cfg.httpMaximumConnectionsPerHost = 8
         session = URLSession(configuration: cfg, delegate: NoRedirectDelegate(), delegateQueue: nil)
     }
 
