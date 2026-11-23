@@ -8,10 +8,18 @@ final class ProxyCore: @unchecked Sendable {
     let ruleStore: RuleStore
     let ca = CertificateAuthority.shared
     let group: EventLoopGroup
-    let session: URLSession
+    private let sessionConfig: URLSessionConfiguration
     let clients = ClientResolver()
     let emit: @Sendable (ProxyEvent) -> Void
     var port: Int = 9090
+
+    /// A fresh session for every upstream request. One shared URLSession means one shared CFNetwork connection
+    /// cache, and CFNetwork asserts (SIGABRT in `Tube::initialize`) when a pooled connection dies while other
+    /// requests to the same host are queued behind it. Isolated sessions can never queue behind each other.
+    /// The caller must `finishTasksAndInvalidate()` it once its task is created.
+    func makeSession() -> URLSession {
+        URLSession(configuration: sessionConfig, delegate: NoRedirectDelegate(), delegateQueue: nil)
+    }
 
     init(ruleStore: RuleStore, group: EventLoopGroup, emit: @escaping @Sendable (ProxyEvent) -> Void) {
         self.ruleStore = ruleStore; self.group = group; self.emit = emit
@@ -28,7 +36,7 @@ final class ProxyCore: @unchecked Sendable {
         cfg.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         cfg.timeoutIntervalForRequest = 300
         cfg.httpMaximumConnectionsPerHost = 64
-        session = URLSession(configuration: cfg, delegate: NoRedirectDelegate(), delegateQueue: nil)
+        sessionConfig = cfg
     }
 
     /// Host is on the user's include list (the only hosts Proxima decrypts/records).

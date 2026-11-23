@@ -24,6 +24,7 @@ final class StreamingFetch: NSObject, URLSessionDataDelegate, @unchecked Sendabl
             t.delegate = self
             lock.lock(); task = t; lock.unlock()
             t.resume()
+            session.finishTasksAndInvalidate()   // per-request session: release it once this task finishes
         }
     }
 

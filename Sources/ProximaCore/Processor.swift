@@ -125,7 +125,7 @@ extension ProxyCore {
                 }
                 if !req.body.isEmpty { ur.httpBody = req.body }
                 let st = StreamingFetch()
-                let http = try await st.start(session: session, request: ur)
+                let http = try await st.start(session: makeSession(), request: ur)
                 status = http.statusCode
                 ProxyLog.write("\(flow.id.uuidString.prefix(6)) upstream \(status) after \(Int(Date().timeIntervalSince(t0) * 1000))ms")
                 respHeaders = Self.headers(from: http)

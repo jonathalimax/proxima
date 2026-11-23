@@ -248,13 +248,22 @@ extension ProxyCore {
         session.opened(status: status, headers: respHeaders)
         let parsing = recorded && status == 101
 
-        // 4. Switch the client connection from HTTP to raw bytes.
+        // 4. Switch the client connection from HTTP to raw bytes, and 5. send the 101 (or error) answer.
+        // All of it runs in ONE event-loop tick: swapping handlers from a Swift-concurrency thread, one await at a
+        // time, let client bytes arrive between steps and hit a half-removed pipeline (use-after-free, SIGSEGV).
+        // The relay handler is added first so any bytes the HTTP decoder hands back on removal reach it.
+        let clientParser = parsing ? WSFrameParser { kind, data, size in session.message(.sent, kind, data, size) } : nil
+        let relay = WSPipe(session: session, partner: upstream, parser: clientParser)
+        let head101 = ByteBuffer(bytes: hs.head)
         do {
-            try await channel.pipeline.handler(type: ProxyFrontHandler.self).flatMap { channel.pipeline.removeHandler($0) }.get()
-            try await channel.pipeline.handler(type: ByteToMessageHandler<HTTPRequestDecoder>.self).flatMap { channel.pipeline.removeHandler($0) }.get()
-            try await channel.pipeline.handler(type: HTTPResponseEncoder.self).flatMap { channel.pipeline.removeHandler($0) }.get()
-            let clientParser = parsing ? WSFrameParser { kind, data, size in session.message(.sent, kind, data, size) } : nil
-            try await channel.pipeline.addHandler(WSPipe(session: session, partner: upstream, parser: clientParser)).get()
+            try await channel.eventLoop.flatSubmit { () -> EventLoopFuture<Void> in
+                let p = channel.pipeline
+                return p.addHandler(relay)
+                    .flatMap { p.handler(type: ProxyFrontHandler.self) }.flatMap { p.removeHandler($0) }
+                    .flatMap { p.handler(type: ByteToMessageHandler<HTTPRequestDecoder>.self) }.flatMap { p.removeHandler($0) }
+                    .flatMap { p.handler(type: HTTPResponseEncoder.self) }.flatMap { p.removeHandler($0) }
+                    .map { channel.writeAndFlush(head101, promise: nil) }
+            }.get()
         } catch {
             upstream.close(promise: nil)
             session.finish(error: error.localizedDescription)
@@ -262,8 +271,7 @@ extension ProxyCore {
             return
         }
 
-        // 5. Send the 101 (or error) answer, then start relaying server → client.
-        channel.writeAndFlush(ByteBuffer(bytes: hs.head), promise: nil)
+        // 6. Start relaying server → client.
         let serverParser = parsing ? WSFrameParser { kind, data, size in session.message(.received, kind, data, size) } : nil
         upstream.eventLoop.execute { upPipe.start(partner: channel, parser: serverParser, leftover: hs.leftover) }
     }
