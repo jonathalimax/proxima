@@ -121,6 +121,7 @@ final class AppModel {
     var errorMessage: String?
 
     init() {
+        ProxyLog.installProcessDiagnostics()
         server = ProxyServer(ruleStore: ruleStore)
         rules = ruleStore.rules
         stats = UsageStats.load()
@@ -673,6 +674,7 @@ final class AppModel {
     }
 
     private func cleanupOnQuit() {
+        ProxyLog.write("quit requested (willTerminate)")
         stats.save()
         if systemProxyEnabledByUs { try? SystemProxy.disable() }
     }
