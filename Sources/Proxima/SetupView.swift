@@ -175,6 +175,9 @@ struct SetupView: View {
 
     // MARK: Device
 
+    private enum DevicePlatform: String, CaseIterable { case iPhone = "iPhone / iPad", android = "Android" }
+    @State private var devicePlatform: DevicePlatform = .iPhone
+
     private var deviceCard: some View {
         Card(title: "Physical Device", icon: "iphone") {
             if model.lanAddresses.isEmpty {
@@ -206,13 +209,34 @@ struct SetupView: View {
                 }
             }
             Divider()
-            steps([
-                "Join the same Wi-Fi as this Mac.",
-                "Settings → Wi-Fi → (i) → Configure Proxy → Manual: server = address above, port = \(String(model.status.port)).",
-                "Open the QR link in Safari and allow the profile download.",
-                "Settings → General → VPN & Device Management → install “Proxima CA”.",
-                "Settings → General → About → Certificate Trust Settings → enable Proxima CA.",
-            ])
+            Picker("Platform", selection: $devicePlatform) {
+                ForEach(DevicePlatform.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 260)
+            let port = String(model.status.port)
+            switch devicePlatform {
+            case .iPhone:
+                steps([
+                    "Join the same Wi-Fi as this Mac.",
+                    "Settings → Wi-Fi → (i) → Configure Proxy → Manual: server = address above, port = \(port).",
+                    "Open the QR link in Safari and allow the profile download.",
+                    "Settings → General → VPN & Device Management → install “Proxima CA”.",
+                    "Settings → General → About → Certificate Trust Settings → enable Proxima CA.",
+                ])
+            case .android:
+                steps([
+                    "Join the same Wi-Fi as this Mac. Set a screen lock (PIN) if there is none: Android requires one to install certificates.",
+                    "Settings → Network & internet → Internet → ⚙ next to your network → ✏ → Advanced → Proxy: Manual. Host = address above, port = \(port).",
+                    "Scan the QR code with the camera and download ProximaCA.crt.",
+                    "Settings → Security & privacy → More security & privacy → Encryption & credentials → Install a certificate → CA certificate → Install anyway, then pick ProximaCA.crt from Downloads.",
+                    "Check it under Encryption & credentials → Trusted credentials → User, then open a site in Chrome.",
+                ])
+                Text("Chrome trusts the installed certificate. Other apps ignore user certificates (Android 7+) unless your debug build allows them in its network security config, and some apps ignore the Wi-Fi proxy.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                mcpRow("Over USB instead of Wi-Fi (adb)",
+                       "adb reverse tcp:\(port) tcp:\(port) && adb shell settings put global http_proxy localhost:\(port)")
+                mcpRow("Turn the USB proxy off", "adb shell settings put global http_proxy :0")
+            }
         }
     }
 
