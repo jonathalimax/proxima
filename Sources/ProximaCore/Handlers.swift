@@ -117,6 +117,8 @@ final class ProxyFrontHandler: ChannelInboundHandler, RemovableChannelHandler {
     func errorCaught(context: ChannelHandlerContext, error: Error) {
         if let tunnel, !sawRequest, !reportedFailure, error is NIOSSLError {
             reportedFailure = true
+            let from = context.remoteAddress?.ipAddress ?? "?"
+            ProxyLog.write("TLS handshake FAILED \(tunnel.host):\(tunnel.port) from \(from): \(error)")
             var f = Flow(method: "CONNECT", scheme: "https", host: tunnel.host, port: tunnel.port, path: "/")
             f.state = .failed
             f.errorMessage = "TLS handshake failed. The client does not trust the Proxima CA, or the app pins its certificate. Install/trust the CA, or add \(tunnel.host) to SSL Bypass."
