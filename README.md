@@ -9,17 +9,18 @@ physical devices and the Mac itself. Swift, SwiftUI, SwiftNIO.
 
 ## Features
 
+- **Decrypt HTTPS** for the domains you pick; everything else is tunnelled untouched.
+- **Search everything** — URL, headers, request body or response body, with a scope picker.
+- **Clean traffic view** — grouped by app, simulator/device and domain; filter by type (API, HTML, JS, CSS, Images…), errors only; start time and duration per request.
 - **Map Local** — answer matching requests from inline JSON (with colour, validation and *Format JSON*) or a local file.
 - **Delay & Throttle** — per domain, per app or per endpoint, plus network presets (Fast 4G, Slow 3G, Edge…).
-- **Clean traffic view** — grouped by app, simulator/device and domain; filter by type (API, HTML, JS, CSS, Images…); start time and duration per request.
-- **Proxied Domains** — only domains you pick are decrypted and recorded; everything else is tunnelled untouched.
-- **Discovered** — see every other domain going through the proxy and add it with one click.
+- **Edit & Retry** — change a captured request and send it again, with formatted, foldable JSON.
+- **Proxied Domains & Discovered** — see every other domain going through the proxy and add it with one click.
 - **WebSockets** — every message, sent and received, with payload view (text, binary, ping/pong, close).
-- **Foldable JSON** — collapse any object or array in the Pretty view.
-- **Keyboard shortcuts** for everything (⌘/ shows the full list).
-- **Menu bar item** with launch at login.
-- **Insights** — local usage stats ("how many times Proxima helped") and tips written on-device by Apple Intelligence.
-- **MCP server** (`http://127.0.0.1:8898/mcp`) so AI assistants can read traffic and manage rules.
+- **Simulators, devices and the Mac** — iOS Simulator, physical iPhone/iPad and Android phones (built-in setup guides with QR code).
+- **Keyboard shortcuts** for everything (⌘/ shows the full list), and a menu bar item with launch at login.
+- **MCP server** so AI assistants (Claude Code, Codex…) can read traffic and manage rules.
+- **Local and private** — nothing leaves your Mac.
 
 ## Install
 
@@ -46,18 +47,13 @@ bash scripts/build-app.sh      # builds and signs build/Proxima.app
 open build/Proxima.app
 ```
 
-## Using it
+## Quick start
 
-1. Start the proxy (default port `8899`) and turn on **Use as macOS system proxy** in Setup — simulators follow it.
-2. Trust the Proxima root certificate (Setup → Trust in Keychain). Firefox-based browsers (Zen, Firefox) keep their own
-   certificate store: import `~/Library/Application Support/Proxima/ProximaCA.pem` there.
-3. Add the domains you care about under **Proxied Domains** (or from **Discovered**).
-4. Right-click a request → *Map Local from this response*, or add a delay.
+1. Open Proxima, press **Start** and turn on **Use as macOS system proxy** in Setup.
+2. Setup → **Trust in Keychain** to install the root certificate.
+3. Add the domains you care about under **Proxied Domains**, then use your app.
 
-Physical device: join the same Wi-Fi, set the device's HTTP proxy to your Mac's IP and the Proxima port, then open
-`http://<mac-ip>:8899/cert` on the device to install the certificate.
-
-If the app is force-quit while the system proxy is on, run `scripts/proxy-off.sh` to turn it off.
+Full walkthrough (devices, search, Map Local, delays, shortcuts, troubleshooting): **[docs/USAGE.md](docs/USAGE.md)**.
 
 ## MCP (Claude Code, Codex, any client)
 
