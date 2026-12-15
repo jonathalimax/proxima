@@ -21,6 +21,22 @@ physical devices and the Mac itself. Swift, SwiftUI, SwiftNIO.
 - **Insights** — local usage stats ("how many times Proxima helped") and tips written on-device by Apple Intelligence.
 - **MCP server** (`http://127.0.0.1:8898/mcp`) so AI assistants can read traffic and manage rules.
 
+## Install
+
+Apple Silicon Macs, macOS 14+.
+
+```bash
+brew install --cask jonathalimax/tap/proxima
+```
+
+Or download `Proxima-<version>.dmg` from the [latest release](https://github.com/jonathalimax/proxima/releases/latest), drag Proxima to Applications and run once:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Proxima.app
+```
+
+Proxima is not notarized by Apple (the Homebrew cask does this step for you), so macOS blocks the first launch without it.
+
 ## Build & run
 
 Requires macOS 14+ and Xcode 16+ (Apple Intelligence tips need macOS 26).

@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 APP="$ROOT/build/Proxima.app"
-VERSION="1.0"
+VERSION="${VERSION:-1.1.0}"
 
 echo "▶︎ Building release binary…"
 swift build -c release
@@ -53,7 +53,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | grep "Apple Development" | head -1 | sed -E 's/.*"(.*)".*/\1/' || true)"
+# SIGN_IDENTITY="-" forces ad-hoc signing (used for public releases; a personal dev cert is useless on other Macs).
+if [ -n "${SIGN_IDENTITY:-}" ]; then
+  IDENTITY="$([ "$SIGN_IDENTITY" = "-" ] || echo "$SIGN_IDENTITY")"
+else
+  IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | grep "Apple Development" | head -1 | sed -E 's/.*"(.*)".*/\1/' || true)"
+fi
 if [ -n "${IDENTITY:-}" ]; then
   echo "▶︎ Signing with: $IDENTITY"
   codesign --force --deep --sign "$IDENTITY" "$APP"
