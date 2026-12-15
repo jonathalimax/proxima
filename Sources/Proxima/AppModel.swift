@@ -23,6 +23,37 @@ struct DiscoveredHost: Identifiable, Hashable {
     var id: String { host }
 }
 
+/// Which part of a request the traffic search looks in.
+enum SearchScope: String, CaseIterable, Identifiable {
+    case all = "All", url = "URL", headers = "Headers", request = "Request", response = "Response"
+    var id: String { rawValue }
+
+    /// `q` must already be lowercased.
+    func matches(_ f: Flow, _ q: String) -> Bool {
+        switch self {
+        case .url: return Self.matchesURL(f, q)
+        case .headers: return Self.matchesHeaders(f, q)
+        case .request: return Self.contains(f.requestBody, q)
+        case .response: return Self.contains(f.responseBody, q)
+        case .all:
+            return Self.matchesURL(f, q) || Self.matchesHeaders(f, q)
+                || Self.contains(f.requestBody, q) || Self.contains(f.responseBody, q)
+        }
+    }
+
+    private static func matchesURL(_ f: Flow, _ q: String) -> Bool {
+        f.url.lowercased().contains(q) || f.method.lowercased().contains(q)
+            || (f.statusCode.map { String($0) }?.contains(q) ?? false)
+    }
+    private static func matchesHeaders(_ f: Flow, _ q: String) -> Bool {
+        (f.requestHeaders + f.responseHeaders).contains { "\($0.name): \($0.value)".lowercased().contains(q) }
+    }
+    private static func contains(_ d: Data, _ q: String) -> Bool {
+        guard !d.isEmpty, let s = String(data: d, encoding: .utf8) else { return false }
+        return s.range(of: q, options: .caseInsensitive) != nil
+    }
+}
+
 enum QuickFilter: String, CaseIterable, Identifiable {
     case all = "All requests", errors = "Errors only", local = "Map Local only", delayed = "Delayed only"
     var id: String { rawValue }
@@ -98,6 +129,7 @@ final class AppModel {
     var quickFilter: QuickFilter = .all
     var typeFilter: ResourceType = .all
     var searchText = ""
+    var searchScope: SearchScope = .all
     var ruleSearch = ""
     var domainSearch = ""
     var jumpToLatestToken = 0
@@ -425,9 +457,7 @@ final class AppModel {
             case .delayed: if f.appliedDelay <= 0 { return false }
             }
             if q.isEmpty { return true }
-            return f.url.lowercased().contains(q)
-                || f.method.lowercased().contains(q)
-                || (f.statusCode.map { String($0) }?.contains(q) ?? false)
+            return searchScope.matches(f, q)
         }
     }
 

@@ -77,12 +77,16 @@ struct TrafficView: View {
             }
         }
         .onChange(of: model.searchText) { _, _ in frozen = nil }
+        .onChange(of: model.searchScope) { _, _ in frozen = nil }
         .onChange(of: model.quickFilter) { _, _ in frozen = nil }
         .onChange(of: model.typeFilter) { _, _ in frozen = nil }
         .onChange(of: model.sidebar) { _, _ in frozen = nil; atTop = true }
         .navigationTitle(title)
         .navigationSubtitle("\(all.count) requests")
-        .searchable(text: $model.searchText, placement: .toolbar, prompt: "Filter by URL, method or status  (\(Shortcuts.find.display))")
+        .searchable(text: $model.searchText, placement: .toolbar, prompt: "Search URL, headers, request or response  (\(Shortcuts.find.display))")
+        .searchScopes($model.searchScope) {
+            ForEach(SearchScope.allCases) { Text($0.rawValue).tag($0) }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button {

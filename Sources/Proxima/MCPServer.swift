@@ -143,7 +143,7 @@ final class MCPServer {
     private static let tools: [[String: Any]] = [
         tool("proxy_status", "Proxy running state, port, proxied domains, throttle, and rule counts."),
         tool("list_flows", "List captured requests (newest first), each with the app and device (Mac, simulator or physical device) it came from. Filter by host substring, app, text search, or errors only.",
-             ["host": s, "app": s, "type": ["type": "string", "description": "API, HTML, JS, CSS, Images, Fonts, Media or Other"], "search": s, "errors_only": b, "limit": ["type": "integer", "description": "default 30, max 200"]]),
+             ["host": s, "app": s, "type": ["type": "string", "description": "API, HTML, JS, CSS, Images, Fonts, Media or Other"], "search": s, "scope": ["type": "string", "description": "Where to search: All (default), URL, Headers, Request, Response"], "errors_only": b, "limit": ["type": "integer", "description": "default 30, max 200"]]),
         tool("get_flow", "Full detail of one captured request: headers and bodies (bodies truncated to 20 KB).",
              ["id": ["type": "string", "description": "flow id (or its first 6+ characters)"]], required: ["id"]),
         tool("list_discovered_hosts", "Domains passing through the proxy that are NOT being proxied/decrypted (candidates to add with add_proxied_host), with request counts and the apps that used them."),
@@ -185,6 +185,7 @@ final class MCPServer {
             let appF = (a["app"] as? String)?.lowercased()
             let typeF = (a["type"] as? String)?.lowercased()
             let q = (a["search"] as? String)?.lowercased()
+            let scope = (a["scope"] as? String).flatMap { v in SearchScope.allCases.first { $0.rawValue.lowercased() == v.lowercased() } } ?? .all
             let errorsOnly = a["errors_only"] as? Bool ?? false
             let limit = min(max(a["limit"] as? Int ?? 30, 1), 200)
             var out: [[String: Any]] = []
@@ -193,7 +194,7 @@ final class MCPServer {
                 if let host, !f.host.lowercased().contains(host) { continue }
                 if let typeF, ResourceType.of(f).rawValue.lowercased() != typeF { continue }
                 if let appF, !(f.client?.app.lowercased().contains(appF) ?? false) { continue }
-                if let q, !f.url.lowercased().contains(q) { continue }
+                if let q, !scope.matches(f, q) { continue }
                 if errorsOnly, !(f.state == .failed || (f.statusCode ?? 0) >= 400) { continue }
                 out.append(summary(f))
                 if out.count >= limit { break }
