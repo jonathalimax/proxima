@@ -56,7 +56,7 @@ Handy for testing empty lists, expired tokens, errors and long text without touc
 ## 6. Delay and throttle
 
 - **Delay rule** (`⌘3`): add latency to a domain, app or endpoint. Right-click → Delay (`⇧⌘D`) for a quick one. Only the first matching rule applies.
-- **Throttle** presets apply to all traffic: Fast 4G, Slow 3G, Edge, Very Bad Network (`⌘⌥1…` see `⌘/`).
+- **Throttle** presets apply to all traffic: Fast 4G, Slow 3G, Edge, Very Bad Network (`⌃⌘0…4`).
 
 ## 7. Use it from an AI assistant (MCP)
 
